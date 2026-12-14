@@ -93,14 +93,13 @@ http://localhost:3000
 
 ## Deploying on Render
 
-This repository includes a Render Blueprint (`render.yaml`). To deploy:
+This repository includes a Render Blueprint (`render.yaml`) configured for the Free Node.js web service. To deploy:
 
 1. Push the repository to GitHub and create a new **Blueprint** in Render using that repository.
-2. Keep the configured **Starter** web service plan; the Blueprint attaches a persistent disk at `/var/data` for the SQLite database.
-3. Deploy. Render generates `SESSION_SECRET` and sets `DATABASE_PATH` automatically.
-4. In the deployed service's Shell, run `node scripts/createAccounts.js` and create the initial admin account.
+2. Deploy the Blueprint. Render generates `SESSION_SECRET`; the app creates the SQLite database and its directory on startup.
+3. In the deployed service's Shell, run `node scripts/createAccounts.js` and create the initial admin account.
 
-The persistent disk is required to keep users and tickets between deploys and restarts. The app creates its database directory and tables on startup. If you deploy without a persistent disk, SQLite data will be lost when Render replaces the service instance.
+The Free service uses an ephemeral filesystem, so SQLite users and tickets can be lost when the service restarts or redeploys. Free services can also spin down after inactivity. Use this setup for demos or testing, not for important data.
 
 ## Ticket Status
 

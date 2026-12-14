@@ -2,7 +2,7 @@ services:
   - type: web
     name: ticketing-system
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /login
@@ -11,9 +11,3 @@ services:
         value: production
       - key: SESSION_SECRET
         generateValue: true
-      - key: DATABASE_PATH
-        value: /var/data/helpdesk.db
-    disk:
-      name: ticketing-data
-      mountPath: /var/data
-      sizeGB: 1
