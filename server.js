@@ -17,6 +17,7 @@ require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const ticketRoutes = require("./routes/ticketRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const User = require("./models/User");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -95,6 +96,14 @@ app.get("/login", (req, res) => {
 // Registration Page
 app.get("/register", (req, res) => {
     res.render("register");
+});
+
+app.get("/setup-admin", (req, res) => {
+    if (!process.env.ADMIN_SETUP_TOKEN || User.hasAdmin()) {
+        return res.status(404).send("Admin setup is unavailable.");
+    }
+
+    res.render("setup-admin");
 });
 
 // Role-Based Dashboard Redirect

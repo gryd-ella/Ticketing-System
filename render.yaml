@@ -11,3 +11,5 @@ services:
         value: production
       - key: SESSION_SECRET
         generateValue: true
+      - key: ADMIN_SETUP_TOKEN
+        generateValue: true

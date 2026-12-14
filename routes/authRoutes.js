@@ -8,6 +8,9 @@ const { isAuthenticated } = require("../middleware/auth");
 // Register
 router.post("/register", authController.register);
 
+// One-time initial admin setup
+router.post("/setup-admin", authController.setupAdmin);
+
 // Login
 router.post("/login", authController.login);
 

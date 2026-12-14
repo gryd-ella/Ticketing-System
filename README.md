@@ -97,9 +97,10 @@ This repository includes a Render Blueprint (`render.yaml`) configured for the F
 
 1. Push the repository to GitHub and create a new **Blueprint** in Render using that repository.
 2. Deploy the Blueprint. Render generates `SESSION_SECRET`; the app creates the SQLite database and its directory on startup.
-3. In the deployed service's Shell, run `node scripts/createAccounts.js` and create the initial admin account.
+3. In Render's **Environment** settings, reveal the generated `ADMIN_SETUP_TOKEN`.
+4. Visit `https://<your-service>.onrender.com/setup-admin`, enter your account details and setup token, then sign in.
 
-The Free service uses an ephemeral filesystem, so SQLite users and tickets can be lost when the service restarts or redeploys. Free services can also spin down after inactivity. Use this setup for demos or testing, not for important data.
+The admin setup page is available only while no admin account exists and requires the secret `ADMIN_SETUP_TOKEN`. The Free service uses an ephemeral filesystem, so SQLite users and tickets can be lost when the service restarts or redeploys. Free services can also spin down after inactivity; after a database reset, repeat the admin setup. Use this setup for demos or testing, not for important data.
 
 ## Ticket Status
 
