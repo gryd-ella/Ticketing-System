@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+    <nav class="bg-gray-900 text-white p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">IT Help Desk - Admin</h1>
+            <div class="flex gap-4">
+                <a href="/admin-dashboard">Dashboard</a>
+                <a href="/all-tickets">Tickets</a>
+                <a href="/users">Users</a>
+                <a href="/reports">Reports</a>
+                <button onclick="logout()" class="text-red-300">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+        <h2 class="text-3xl font-bold text-gray-800 mb-2">User Management</h2>
+        <p class="text-gray-600 mb-6">View all registered staff, technicians, and administrators.</p>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex flex-col md:flex-row justify-between gap-3 mb-5">
+                <input
+                    id="searchInput"
+                    type="text"
+                    placeholder="Search name or email..."
+                    class="border rounded-lg p-2 w-full md:w-1/2"
+                    oninput="filterUsers()"
+                >
+
+                <select id="roleFilter" class="border rounded-lg p-2" onchange="filterUsers()">
+                    <option value="">All Roles</option>
+                    <option value="staff">Staff</option>
+                    <option value="technician">Technician</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+
+            <p id="message" class="text-red-600 mb-3"></p>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="p-3">ID</th>
+                            <th class="p-3">Name</th>
+                            <th class="p-3">Email</th>
+                            <th class="p-3">Role</th>
+                            <th class="p-3">Date Registered</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable">
+                        <tr>
+                            <td colspan="5" class="p-4 text-center text-gray-500">
+                                Loading users...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <a href="/admin-dashboard" class="inline-block mt-5 text-blue-600 hover:underline">
+            Back to Dashboard
+        </a>
+    </main>
+
+    <script>
+        let users = [];
+
+        async function loadUsers() {
+            try {
+                const response = await fetch("/admin/users");
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message || "Unable to load users.");
+                }
+
+                users = result.users || [];
+                displayUsers(users);
+
+            } catch (error) {
+                document.getElementById("message").textContent = error.message;
+                document.getElementById("usersTable").innerHTML = `
+                    <tr>
+                        <td colspan="5" class="p-4 text-center">Failed to load users.</td>
+                    </tr>
+                `;
+            }
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            })[char]);
+        }
+
+        function displayUsers(list) {
+            const table = document.getElementById("usersTable");
+
+            if (!list.length) {
+                table.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="p-4 text-center text-gray-500">
+                            No users found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            table.innerHTML = list.map(user => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-3">${escapeHTML(user.id)}</td>
+                    <td class="p-3">${escapeHTML(user.name)}</td>
+                    <td class="p-3">${escapeHTML(user.email)}</td>
+                    <td class="p-3">
+                        <span class="px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                            ${escapeHTML(user.role)}
+                        </span>
+                    </td>
+                    <td class="p-3">${escapeHTML(user.created_at || "N/A")}</td>
+                </tr>
+            `).join("");
+        }
+
+        function filterUsers() {
+            const search = document.getElementById("searchInput").value.toLowerCase();
+            const role = document.getElementById("roleFilter").value;
+
+            const filtered = users.filter(user => {
+                const matchesSearch =
+                    (user.name || "").toLowerCase().includes(search) ||
+                    (user.email || "").toLowerCase().includes(search);
+
+                const matchesRole = !role || user.role === role;
+
+                return matchesSearch && matchesRole;
+            });
+
+            displayUsers(filtered);
+        }
+
+        async function logout() {
+            await fetch("/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+        }
+
+        loadUsers();
+    </script>
+
+</body>
+</html>

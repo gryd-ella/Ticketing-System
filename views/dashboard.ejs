@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-blue-700 text-white px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold">IT Help Desk</h1>
+
+        <div class="flex items-center gap-4">
+            <span id="userName">Loading...</span>
+            <button onclick="logout()"
+                class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg">
+                Logout
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+
+        <div class="mb-8">
+            <h2 class="text-3xl font-bold text-slate-800">
+                Welcome to Your Dashboard
+            </h2>
+            <p class="text-slate-500 mt-2">
+                Manage and monitor your IT support requests.
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-slate-500">Total Tickets</p>
+                <h3 id="totalTickets" class="text-3xl font-bold text-blue-600 mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-slate-500">Open Tickets</p>
+                <h3 id="openTickets" class="text-3xl font-bold text-orange-500 mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow">
+                <p class="text-slate-500">Resolved Tickets</p>
+                <h3 id="resolvedTickets" class="text-3xl font-bold text-green-600 mt-2">0</h3>
+            </div>
+
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <a href="/submit-ticket"
+                class="bg-blue-600 hover:bg-blue-700 text-white p-6 rounded-xl shadow transition">
+                <h3 class="text-xl font-bold">Submit New Ticket</h3>
+                <p class="mt-2 text-blue-100">
+                    Report a technical problem to the IT department.
+                </p>
+            </a>
+
+            <a href="/my-tickets"
+                class="bg-white hover:bg-slate-50 p-6 rounded-xl shadow transition">
+                <h3 class="text-xl font-bold text-slate-800">My Tickets</h3>
+                <p class="mt-2 text-slate-500">
+                    View the status of your submitted tickets.
+                </p>
+            </a>
+
+        </div>
+
+        <p id="errorMessage" class="text-red-600 mt-6"></p>
+
+    </main>
+
+    <script>
+        async function loadDashboard() {
+            try {
+                const userResponse = await fetch("/auth/me");
+                const userData = await userResponse.json();
+
+                if (!userResponse.ok) {
+                    window.location.href = "/login";
+                    return;
+                }
+
+                document.getElementById("userName").textContent =
+                    userData.user.name;
+
+                const response = await fetch("/tickets/my-tickets");
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message);
+                }
+
+                const tickets = data.tickets;
+
+                document.getElementById("totalTickets").textContent =
+                    tickets.length;
+
+                document.getElementById("openTickets").textContent =
+                    tickets.filter(ticket => ticket.status === "Open").length;
+
+                document.getElementById("resolvedTickets").textContent =
+                    tickets.filter(ticket => ticket.status === "Resolved").length;
+
+            } catch (error) {
+                document.getElementById("errorMessage").textContent =
+                    error.message || "Unable to load dashboard.";
+            }
+        }
+
+        async function logout() {
+            await fetch("/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+        }
+
+        loadDashboard();
+    </script>
+
+</body>
+</html>

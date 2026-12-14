@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Response-Time Reports | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+    <nav class="bg-gray-900 text-white p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold">IT Help Desk - Admin</h1>
+
+            <div class="flex gap-4">
+                <a href="/admin-dashboard">Dashboard</a>
+                <a href="/all-tickets">Tickets</a>
+                <a href="/users">Users</a>
+                <a href="/reports">Reports</a>
+                <button onclick="logout()" class="text-red-300">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+
+        <h2 class="text-3xl font-bold text-gray-800 mb-2">
+            Response-Time Reports
+        </h2>
+
+        <p class="text-gray-600 mb-6">
+            Monitor how quickly IT support responds to and resolves tickets.
+        </p>
+
+        <div class="bg-white rounded-lg shadow p-6">
+
+            <div class="flex flex-col md:flex-row justify-between gap-3 mb-5">
+                <input
+                    id="searchInput"
+                    type="text"
+                    placeholder="Search ticket subject..."
+                    class="border rounded-lg p-2 w-full md:w-1/2"
+                    oninput="filterReports()"
+                >
+
+                <select
+                    id="statusFilter"
+                    class="border rounded-lg p-2"
+                    onchange="filterReports()"
+                >
+                    <option value="">All Statuses</option>
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Closed">Closed</option>
+                </select>
+            </div>
+
+            <p id="message" class="text-red-600 mb-3"></p>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th class="p-3">Ticket ID</th>
+                            <th class="p-3">Subject</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3">First Response</th>
+                            <th class="p-3">Resolution Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="reportsTable">
+                        <tr>
+                            <td colspan="5" class="p-4 text-center text-gray-500">
+                                Loading reports...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <a href="/admin-dashboard"
+           class="inline-block mt-5 text-blue-600 hover:underline">
+            Back to Dashboard
+        </a>
+
+    </main>
+
+    <script>
+        let reports = [];
+
+        
+async function loadReports() {
+    try {
+        const response = await fetch("/admin/response-time-report");
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || "Unable to load reports.");
+        }
+
+        reports = result.report || [];
+        displayReports(reports);
+
+    } catch (error) {
+        document.getElementById("message").textContent = error.message;
+
+        document.getElementById("reportsTable").innerHTML = `
+            <tr>
+                <td colspan="5" class="p-4 text-center">
+                    Failed to load reports.
+                </td>
+            </tr>
+        `;
+    }
+}
+
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#039;"
+            })[char]);
+        }
+
+        function formatMinutes(minutes) {
+            if (minutes === null || minutes === undefined) {
+                return "Not yet recorded";
+            }
+
+            const value = Number(minutes);
+
+            if (!Number.isFinite(value)) {
+                return "Not yet recorded";
+            }
+
+            if (value < 60) {
+                return `${Math.round(value)} minutes`;
+            }
+
+            const hours = Math.floor(value / 60);
+            const remainingMinutes = Math.round(value % 60);
+
+            return `${hours} hour(s), ${remainingMinutes} minute(s)`;
+        }
+
+        
+function displayReports(list) {
+    const table = document.getElementById("reportsTable");
+
+    if (!list.length) {
+        table.innerHTML = `
+            <tr>
+                <td colspan="5" class="p-4 text-center text-gray-500">
+                    No report records found.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    table.innerHTML = list.map(ticket => `
+        <tr class="border-b hover:bg-gray-50">
+            <td class="p-3">${escapeHTML(ticket.id)}</td>
+            <td class="p-3">${escapeHTML(ticket.subject)}</td>
+            <td class="p-3">${escapeHTML(ticket.status)}</td>
+            <td class="p-3">${formatMinutes(ticket.response_time_minutes)}</td>
+            <td class="p-3">${formatMinutes(ticket.resolution_time_minutes)}</td>
+        </tr>
+    `).join("");
+}
+
+
+        function filterReports() {
+            const search = document.getElementById("searchInput").value.toLowerCase();
+            const status = document.getElementById("statusFilter").value;
+
+            const filtered = reports.filter(ticket => {
+                const matchesSearch =
+                    (ticket.subject || "").toLowerCase().includes(search);
+
+                const matchesStatus =
+                    !status || ticket.status === status;
+
+                return matchesSearch && matchesStatus;
+            });
+
+            displayReports(filtered);
+        }
+
+        async function logout() {
+            await fetch("/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+        }
+
+        loadReports();
+    </script>
+
+</body>
+</html>

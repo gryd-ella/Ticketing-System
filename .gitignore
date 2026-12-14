@@ -1,0 +1,10 @@
+
+node_modules/
+.env
+.DS_Store
+coverage/
+*.log
+database/*.db
+server.jscode
+reset-admin.js
+scripts/createTechnician.js

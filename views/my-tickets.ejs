@@ -1,0 +1,135 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Tickets | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-blue-700 text-white px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold">IT Help Desk</h1>
+        <a href="/dashboard" class="hover:underline">Dashboard</a>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h2 class="text-3xl font-bold text-slate-800">My Tickets</h2>
+                <p class="text-slate-500 mt-2">Track your submitted support requests.</p>
+            </div>
+
+            <a href="/submit-ticket"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg">
+                + New Ticket
+            </a>
+        </div>
+
+        <div class="bg-white rounded-xl shadow overflow-x-auto">
+
+            <table class="w-full text-left">
+                <thead class="bg-slate-200 text-slate-700">
+                    <tr>
+                        <th class="p-4">Ticket ID</th>
+                        <th class="p-4">Subject</th>
+                        <th class="p-4">Category</th>
+                        <th class="p-4">Priority</th>
+                        <th class="p-4">Status</th>
+                        <th class="p-4">Date Submitted</th>
+                        <th class="p-4">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody id="ticketList">
+                    <tr>
+                        <td colspan="7" class="p-6 text-center text-slate-500">
+                            Loading tickets...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+        <p id="errorMessage" class="text-red-600 mt-4"></p>
+
+    </main>
+
+    <script>
+        async function loadTickets() {
+            const ticketList = document.getElementById("ticketList");
+
+            try {
+                const response = await fetch("/tickets/my-tickets");
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        window.location.href = "/login";
+                        return;
+                    }
+                    throw new Error(data.message);
+                }
+
+                ticketList.innerHTML = "";
+
+                if (data.tickets.length === 0) {
+                    ticketList.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="p-6 text-center text-slate-500">
+                                No tickets submitted yet.
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                data.tickets.forEach(ticket => {
+                    const row = document.createElement("tr");
+                    row.className = "border-t hover:bg-slate-50";
+
+                    const values = [
+                        ticket.id,
+                        ticket.subject,
+                        ticket.category,
+                        ticket.priority,
+                        ticket.status,
+                        new Date(ticket.created_at).toLocaleString()
+                    ];
+
+                    values.forEach(value => {
+                        const cell = document.createElement("td");
+                        cell.className = "p-4";
+                        cell.textContent = value ?? "";
+                        row.appendChild(cell);
+                    });
+
+                    const actionCell = document.createElement("td");
+                    actionCell.className = "p-4";
+
+                    const link = document.createElement("a");
+                    link.href = `/ticket-view/${ticket.id}`;
+                    link.textContent = "View";
+                    link.className = "text-blue-600 font-semibold hover:underline";
+
+                    actionCell.appendChild(link);
+                    row.appendChild(actionCell);
+
+                    ticketList.appendChild(row);
+                });
+
+            } catch (error) {
+                document.getElementById("errorMessage").textContent =
+                    error.message || "Unable to load tickets.";
+            }
+        }
+
+        loadTickets();
+    </script>
+
+</body>
+</html>

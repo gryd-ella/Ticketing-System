@@ -1,0 +1,108 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assigned Tickets | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+<nav class="bg-blue-700 text-white px-6 py-4">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">IT Help Desk - Technician</h1>
+        <a href="/technician-dashboard" class="hover:text-blue-200">Dashboard</a>
+    </div>
+</nav>
+
+<main class="max-w-7xl mx-auto p-6">
+    <h2 class="text-2xl font-bold mb-2">My Assigned Tickets</h2>
+    <p class="text-slate-600 mb-6">Tickets assigned to your technician account.</p>
+
+    <div class="bg-white rounded-lg shadow overflow-x-auto p-5">
+        <table class="w-full text-left">
+            <thead class="bg-slate-100">
+                <tr>
+                    <th class="p-3">ID</th>
+                    <th class="p-3">Subject</th>
+                    <th class="p-3">Requester</th>
+                    <th class="p-3">Priority</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3">Action</th>
+                </tr>
+            </thead>
+            <tbody id="ticketList">
+                <tr><td colspan="6" class="p-4 text-center">Loading tickets...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<script>
+async function loadTickets() {
+    const tbody = document.getElementById("ticketList");
+
+    try {
+        const response = await fetch("/tickets/assigned");
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || "Unable to load assigned tickets.");
+        }
+
+        const tickets = data.tickets || [];
+
+        if (tickets.length === 0) {
+            tbody.innerHTML = `
+                <tr><td colspan="6" class="p-4 text-center text-slate-500">
+                    No assigned tickets available.
+                </td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = "";
+
+        tickets.forEach(ticket => {
+            const row = document.createElement("tr");
+            row.className = "border-b hover:bg-slate-50";
+
+            [
+                ticket.id,
+                ticket.subject,
+                ticket.requester_name || "N/A",
+                ticket.priority,
+                ticket.status
+            ].forEach(value => {
+                const cell = document.createElement("td");
+                cell.className = "p-3";
+                cell.textContent = value ?? "N/A";
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement("td");
+            actionCell.className = "p-3";
+
+            const link = document.createElement("a");
+            link.href = `/ticket-view/${ticket.id}`;
+            link.textContent = "View";
+            link.className = "text-blue-600 hover:underline";
+
+            actionCell.appendChild(link);
+            row.appendChild(actionCell);
+            tbody.appendChild(row);
+        });
+
+    } catch (error) {
+        tbody.innerHTML = `
+            <tr><td colspan="6" class="p-4 text-center text-red-600">
+                ${error.message}
+            </td></tr>`;
+    }
+}
+
+loadTickets();
+</script>
+
+</body>
+</html>

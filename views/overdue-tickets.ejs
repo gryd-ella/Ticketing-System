@@ -1,0 +1,92 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overdue Tickets | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-gray-900 text-white p-4">
+        <div class="max-w-7xl mx-auto flex justify-between">
+            <h1 class="font-bold text-xl">IT Help Desk - Admin</h1>
+            <a href="/admin-dashboard">Dashboard</a>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+        <h2 class="text-3xl font-bold mb-2">Overdue Tickets</h2>
+        <p class="text-gray-600 mb-6">Monitor unresolved tickets that have exceeded the allowed response time.</p>
+
+        <div class="bg-white rounded-xl shadow overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-slate-200">
+                    <tr>
+                        <th class="p-4">ID</th>
+                        <th class="p-4">Subject</th>
+                        <th class="p-4">Requester</th>
+                        <th class="p-4">Technician</th>
+                        <th class="p-4">Priority</th>
+                        <th class="p-4">Status</th>
+                        <th class="p-4">Date Submitted</th>
+                    </tr>
+                </thead>
+                <tbody id="ticketList">
+                    <tr>
+                        <td colspan="7" class="p-6 text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p id="message" class="text-red-600 mt-4"></p>
+    </main>
+
+    <script>
+        async function loadOverdueTickets() {
+            try {
+                const response = await fetch("/admin/overdue-tickets");
+
+                if (!response.ok) {
+                    throw new Error("Unable to load overdue tickets.");
+                }
+
+                const result = await response.json();
+                const tickets = result.overdueTickets || [];
+                const table = document.getElementById("ticketList");
+
+                if (tickets.length === 0) {
+                    table.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="p-6 text-center text-gray-500">
+                                No overdue tickets found.
+                            </td>
+                        </tr>`;
+                    return;
+                }
+
+                table.innerHTML = tickets.map(ticket => `
+                    <tr class="border-t hover:bg-slate-50">
+                        <td class="p-4">${ticket.id ?? ""}</td>
+                        <td class="p-4">${ticket.subject ?? ""}</td>
+                        <td class="p-4">${ticket.requester_name ?? ""}</td>
+                        <td class="p-4">${ticket.technician_name || "Unassigned"}</td>
+                        <td class="p-4">${ticket.priority ?? ""}</td>
+                        <td class="p-4">${ticket.status ?? ""}</td>
+                        <td class="p-4">${ticket.created_at ?? ""}</td>
+                    </tr>
+                `).join("");
+
+            } catch (error) {
+                document.getElementById("message").textContent = error.message;
+            }
+        }
+
+        loadOverdueTickets();
+    </script>
+
+</body>
+</html>
+```

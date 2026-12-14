@@ -1,0 +1,270 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Tickets | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+<nav class="bg-blue-700 text-white px-6 py-4 flex justify-between">
+    <h1 class="text-xl font-bold">IT Help Desk - Admin</h1>
+    <a href="/admin-dashboard" class="hover:underline">Dashboard</a>
+</nav>
+
+<main class="max-w-7xl mx-auto p-6">
+
+    <h2 class="text-3xl font-bold text-slate-800">All Tickets</h2>
+    <p class="text-slate-500 mt-2 mb-6">
+        Monitor and assign all IT support requests.
+    </p>
+
+    <p id="message" class="mb-4"></p>
+
+    <div class="bg-white p-4 rounded-xl shadow mb-6 flex flex-wrap gap-3">
+        <input type="text" id="searchInput"
+            placeholder="Search ticket subject..."
+            class="border rounded-lg px-4 py-2 flex-1 min-w-48">
+
+        <select id="statusFilter" class="border rounded-lg px-4 py-2">
+            <option value="">All Statuses</option>
+            <option value="Open">Open</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+        </select>
+
+        <select id="priorityFilter" class="border rounded-lg px-4 py-2">
+            <option value="">All Priorities</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Urgent">Urgent</option>
+        </select>
+    </div>
+
+    <div class="bg-white rounded-xl shadow overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-slate-200">
+                <tr>
+                    <th class="p-4">ID</th>
+                    <th class="p-4">Subject</th>
+                    <th class="p-4">Requester</th>
+                    <th class="p-4">Technician</th>
+                    <th class="p-4">Priority</th>
+                    <th class="p-4">Status</th>
+                    <th class="p-4">Date</th>
+                    <th class="p-4">Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="ticketList">
+                <tr>
+                    <td colspan="8" class="p-6 text-center">
+                        Loading tickets...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</main>
+
+<script>
+let allTickets = [];
+let technicians = [];
+
+async function loadTechnicians() {
+    const response = await fetch("/admin/technicians");
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.message || "Failed to load technicians.");
+    }
+
+    technicians = result.technicians || [];
+}
+
+async function loadTickets() {
+    try {
+        await loadTechnicians();
+
+        const response = await fetch("/tickets/all");
+
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error("Unable to load tickets.");
+        }
+
+        const result = await response.json();
+
+        allTickets = result.tickets || [];
+        displayTickets(allTickets);
+
+    } catch (error) {
+        showMessage(error.message, true);
+    }
+}
+
+function showMessage(message, isError = false) {
+    const element = document.getElementById("message");
+    element.textContent = message;
+    element.className = isError
+        ? "mb-4 text-red-600"
+        : "mb-4 text-green-600";
+}
+
+function displayTickets(tickets) {
+    const table = document.getElementById("ticketList");
+    table.innerHTML = "";
+
+    if (!tickets.length) {
+        table.innerHTML = `
+            <tr>
+                <td colspan="8" class="p-6 text-center">
+                    No tickets found.
+                </td>
+            </tr>`;
+        return;
+    }
+
+    tickets.forEach(ticket => {
+        const row = document.createElement("tr");
+        row.className = "border-t hover:bg-slate-50";
+
+        const values = [
+            ticket.id,
+            ticket.subject,
+            ticket.requester_name,
+            ticket.technician_name || "Unassigned",
+            ticket.priority,
+            ticket.status,
+            new Date(ticket.created_at).toLocaleString()
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement("td");
+            cell.className = "p-4";
+            cell.textContent = value ?? "";
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement("td");
+        actionCell.className = "p-4";
+
+        const select = document.createElement("select");
+        select.className = "border rounded p-2 mb-2 w-full";
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Select technician";
+        select.appendChild(placeholder);
+
+        technicians.forEach(technician => {
+            const option = document.createElement("option");
+            option.value = technician.id;
+            option.textContent = technician.name;
+
+            if (String(technician.id) === String(ticket.technician_id)) {
+                option.selected = true;
+            }
+
+            select.appendChild(option);
+        });
+
+        const assignButton = document.createElement("button");
+        assignButton.textContent = "Assign";
+        assignButton.className =
+            "bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700 w-full";
+
+        assignButton.addEventListener("click", () => {
+            assignTechnician(ticket.id, select.value, assignButton);
+        });
+
+        const viewLink = document.createElement("a");
+        viewLink.href = `/ticket-view/${ticket.id}`;
+        viewLink.textContent = "View";
+        viewLink.className =
+            "block text-blue-600 mt-2 hover:underline";
+
+        actionCell.appendChild(select);
+        actionCell.appendChild(assignButton);
+        actionCell.appendChild(viewLink);
+
+        row.appendChild(actionCell);
+        table.appendChild(row);
+    });
+}
+
+async function assignTechnician(ticketId, technicianId, button) {
+    if (!technicianId) {
+        showMessage("Please select a technician.", true);
+        return;
+    }
+
+    try {
+        button.disabled = true;
+        button.textContent = "Assigning...";
+
+        const response = await fetch(`/tickets/${ticketId}/assign`, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                technician_id: Number(technicianId)
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Assignment failed.");
+        }
+
+        showMessage(result.message);
+        await loadTickets();
+
+    } catch (error) {
+        showMessage(error.message, true);
+        button.disabled = false;
+        button.textContent = "Assign";
+    }
+}
+
+function filterTickets() {
+    const search = document.getElementById("searchInput")
+        .value.toLowerCase();
+    const status = document.getElementById("statusFilter").value;
+    const priority = document.getElementById("priorityFilter").value;
+
+    const filtered = allTickets.filter(ticket =>
+        (ticket.subject || "").toLowerCase().includes(search) &&
+        (!status || ticket.status === status) &&
+        (!priority || ticket.priority === priority)
+    );
+
+    displayTickets(filtered);
+}
+
+document.getElementById("searchInput")
+    .addEventListener("input", filterTickets);
+
+document.getElementById("statusFilter")
+    .addEventListener("change", filterTickets);
+
+document.getElementById("priorityFilter")
+    .addEventListener("change", filterTickets);
+
+loadTickets();
+</script>
+
+</body>
+</html>
+```

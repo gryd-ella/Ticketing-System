@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technician Dashboard | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-blue-700 text-white px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <h1 class="text-xl font-bold">IT Help Desk - Technician</h1>
+
+            <div class="flex flex-wrap items-center gap-4">
+                <a href="/dashboard" class="hover:text-blue-200">Dashboard</a>
+                <a href="/assigned-tickets" class="hover:text-blue-200">Assigned Tickets</a>
+                <button id="logoutBtn" class="bg-red-500 px-4 py-2 rounded hover:bg-red-600">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+
+        <h2 class="text-2xl font-bold text-slate-800 mb-2">
+            Technician Dashboard
+        </h2>
+        <p class="text-slate-600 mb-6">
+            Review submitted tickets and update their status.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-lg shadow">
+                <p class="text-slate-500">Total Tickets</p>
+                <h3 id="totalTickets" class="text-3xl font-bold">0</h3>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow">
+                <p class="text-slate-500">Open Tickets</p>
+                <h3 id="openTickets" class="text-3xl font-bold text-blue-600">0</h3>
+            </div>
+
+            <div class="bg-white p-5 rounded-lg shadow">
+                <p class="text-slate-500">In Progress</p>
+                <h3 id="progressTickets" class="text-3xl font-bold text-yellow-600">0</h3>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex flex-col sm:flex-row justify-between gap-3 mb-5">
+                <h3 class="text-xl font-bold">Recent Tickets</h3>
+                <a href="/assigned-tickets">Assigned Tickets</a>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-100">
+                        <tr>
+                            <th class="p-3">Subject</th>
+                            <th class="p-3">Requester</th>
+                            <th class="p-3">Priority</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ticketList">
+                        <tr>
+                            <td colspan="5" class="p-4 text-center text-slate-500">
+                                Loading tickets...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    
+<script>
+    async function loadDashboard() {
+        const tbody = document.getElementById("ticketList");
+
+        try {
+            const response = await fetch("/tickets/assigned");
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Unable to load assigned tickets.");
+            }
+
+            const tickets = data.tickets || [];
+
+            // Dashboard statistics
+            document.getElementById("totalTickets").textContent = tickets.length;
+
+            document.getElementById("openTickets").textContent =
+                tickets.filter(ticket => ticket.status === "Open").length;
+
+            document.getElementById("progressTickets").textContent =
+                tickets.filter(ticket => ticket.status === "In Progress").length;
+
+            if (tickets.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="p-4 text-center text-slate-500">
+                            No assigned tickets available.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = "";
+
+            tickets.slice(0, 5).forEach(ticket => {
+                const row = document.createElement("tr");
+                row.className = "border-b hover:bg-slate-50";
+
+                const values = [
+                    ticket.subject,
+                    ticket.requester_name || "N/A",
+                    ticket.priority,
+                    ticket.status
+                ];
+
+                values.forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.className = "p-3";
+                    cell.textContent = value || "N/A";
+                    row.appendChild(cell);
+                });
+
+                const actionCell = document.createElement("td");
+                actionCell.className = "p-3";
+
+                const viewLink = document.createElement("a");
+                viewLink.href = `/ticket-view/${ticket.id}`;
+                viewLink.textContent = "View";
+                viewLink.className = "text-blue-600 hover:underline";
+
+                actionCell.appendChild(viewLink);
+                row.appendChild(actionCell);
+
+                tbody.appendChild(row);
+            });
+
+        } catch (error) {
+            console.error("Dashboard error:", error);
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="p-4 text-center text-red-600">
+                        ${error.message}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+        await fetch("/auth/logout", { method: "POST" });
+        window.location.href = "/login";
+    });
+
+    loadDashboard();
+</script>
+</body>
+</html>

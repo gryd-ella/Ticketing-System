@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Ticket | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <nav class="bg-blue-700 text-white px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold">IT Help Desk</h1>
+        <a href="/dashboard" class="hover:underline">Back to Dashboard</a>
+    </nav>
+
+    <main class="max-w-3xl mx-auto p-6">
+
+        <div class="bg-white rounded-xl shadow-lg p-8">
+
+            <h2 class="text-2xl font-bold text-slate-800">
+                Submit New Ticket
+            </h2>
+
+            <p class="text-slate-500 mt-2 mb-6">
+                Describe your technical problem so the IT team can assist you.
+            </p>
+
+            <form id="ticketForm" class="space-y-5">
+
+                <div>
+                    <label class="block font-semibold mb-2">Subject</label>
+                    <input
+                        type="text"
+                        id="subject"
+                        required
+                        placeholder="Example: Computer cannot connect to Wi-Fi"
+                        class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                    >
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-2">Category</label>
+                    <select
+                        id="category"
+                        required
+                        class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                    >
+                        <option value="">Select category</option>
+                        <option value="Hardware">Hardware</option>
+                        <option value="Software">Software</option>
+                        <option value="Network">Network</option>
+                        <option value="Account Access">Account Access</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-2">Priority</label>
+                    <select
+                        id="priority"
+                        required
+                        class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                    >
+                        <option value="">Select priority</option>
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Urgent">Urgent</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-semibold mb-2">Problem Description</label>
+                    <textarea
+                        id="description"
+                        rows="5"
+                        required
+                        placeholder="Explain your technical problem..."
+                        class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
+                    ></textarea>
+                </div>
+
+                <p id="message" class="text-sm"></p>
+
+                <div class="flex gap-3">
+                    <a href="/dashboard"
+                        class="w-1/2 text-center bg-slate-200 hover:bg-slate-300 py-3 rounded-lg font-semibold">
+                        Cancel
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="w-1/2 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold">
+                        Submit Ticket
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+
+    </main>
+
+    <script>
+        document.getElementById("ticketForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const message = document.getElementById("message");
+
+            const ticket = {
+                subject: document.getElementById("subject").value.trim(),
+                category: document.getElementById("category").value,
+                priority: document.getElementById("priority").value,
+                description: document.getElementById("description").value.trim()
+            };
+
+            try {
+                const response = await fetch("/tickets", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(ticket)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.className = "text-sm text-red-600";
+                    message.textContent = data.message;
+                    return;
+                }
+
+                message.className = "text-sm text-green-600";
+                message.textContent = "Ticket submitted successfully!";
+
+                document.getElementById("ticketForm").reset();
+
+                setTimeout(() => {
+                    window.location.href = "/my-tickets";
+                }, 1200);
+
+            } catch (error) {
+                message.className = "text-sm text-red-600";
+                message.textContent = "Unable to connect to server.";
+            }
+        });
+    </script>
+
+</body>
+</html>
+ 

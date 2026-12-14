@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+
+    <nav class="bg-gray-900 text-white p-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <h1 class="text-xl font-bold">IT Help Desk - Admin</h1>
+
+            <div class="flex flex-wrap items-center gap-4">
+                <a href="/admin-dashboard" class="hover:text-blue-300">Dashboard</a>
+                <a href="/all-tickets" class="hover:text-blue-300">Tickets</a>
+                <a href="/users" class="hover:text-blue-300">Users</a>
+                <a href="/reports" class="hover:text-blue-300">Reports</a>
+                <button onclick="logout()" class="text-red-300 hover:text-red-100">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6">
+
+        <h2 class="text-3xl font-bold text-gray-800 mb-2">
+            Admin Dashboard
+        </h2>
+
+        <p class="text-gray-600 mb-6">
+            Monitor tickets, users, and IT support performance.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <p class="text-gray-500">Total Tickets</p>
+                <h3 id="totalTickets" class="text-3xl font-bold mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <p class="text-gray-500">Open Tickets</p>
+                <h3 id="openTickets" class="text-3xl font-bold text-blue-600 mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <p class="text-gray-500">In Progress</p>
+                <h3 id="progressTickets" class="text-3xl font-bold text-yellow-600 mt-2">0</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <p class="text-gray-500">Resolved Tickets</p>
+                <h3 id="resolvedTickets" class="text-3xl font-bold text-green-600 mt-2">0</h3>
+            </div>
+
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-bold mb-3">Ticket Management</h3>
+                <p class="text-gray-600 mb-4">
+                    Review submitted tickets and assign technicians.
+                </p>
+                <a href="/all-tickets"
+                   class="inline-block bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700">
+                    View All Tickets
+                </a>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-bold mb-3">User Management</h3>
+                <p class="text-gray-600 mb-4">
+                    View registered staff and technician accounts.
+                </p>
+                <a href="/users"
+                   class="inline-block bg-indigo-600 text-white px-5 py-2 rounded hover:bg-indigo-700">
+                    Manage Users
+                </a>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-bold mb-3">Response-Time Reports</h3>
+                <p class="text-gray-600 mb-4">
+                    Monitor first response and ticket resolution times.
+                </p>
+                <a href="/reports"
+                   class="inline-block bg-green-600 text-white px-5 py-2 rounded hover:bg-green-700">
+                    View Reports
+                </a>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h3 class="text-xl font-bold mb-3">Overdue Tickets</h3>
+                <p class="text-gray-600 mb-4">
+                    Check tickets that have remained unresolved for more than 24 hours.
+                </p>
+                <a href="/overdue-tickets"
+                   class="inline-block bg-red-600 text-white px-5 py-2 rounded hover:bg-red-700">
+                    View Overdue Tickets
+                </a>
+            </div>
+
+        </div>
+
+        <p id="errorMessage" class="text-red-600 mt-6"></p>
+
+    </main>
+
+    <script>
+        async function loadDashboard() {
+            try {
+                const response = await fetch("/admin/dashboard");
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message || "Unable to load dashboard.");
+                }
+
+                const data = result.statistics || result.data || result;
+
+                document.getElementById("totalTickets").textContent =
+                    data.totalTickets ?? 0;
+
+                document.getElementById("openTickets").textContent =
+                    data.openTickets ?? 0;
+
+                document.getElementById("progressTickets").textContent =
+                    data.inProgressTickets ?? 0;
+
+                document.getElementById("resolvedTickets").textContent =
+                    data.resolvedTickets ?? 0;
+
+            } catch (error) {
+                document.getElementById("errorMessage").textContent =
+                    error.message;
+            }
+        }
+
+        async function logout() {
+            await fetch("/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+        }
+
+        loadDashboard();
+    </script>
+
+</body>
+</html
