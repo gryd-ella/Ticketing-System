@@ -57,6 +57,15 @@ const User = {
             WHERE role = 'technician'
             ORDER BY name ASC
         `).all();
+    },
+
+    hasAdmin: () => {
+        return Boolean(db.prepare(`
+            SELECT 1
+            FROM users
+            WHERE role = 'admin'
+            LIMIT 1
+        `).get());
     }
 
 };

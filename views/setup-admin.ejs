@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Initial Admin Setup | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+    <main class="bg-white w-full max-w-md rounded-2xl shadow-xl p-8">
+        <div class="text-center mb-8">
+            <div class="bg-blue-600 text-white w-16 h-16 rounded-2xl flex items-center justify-center mx-auto text-2xl font-bold mb-4">
+                IT
+            </div>
+            <h1 class="text-2xl font-bold text-slate-800">Initial Admin Setup</h1>
+            <p class="text-slate-500 mt-2">Create the first administrator account.</p>
+        </div>
+
+        <form id="setupAdminForm" class="space-y-4">
+            <div>
+                <label for="name" class="block text-sm font-semibold mb-2">Full Name</label>
+                <input id="name" type="text" required autocomplete="name"
+                    class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label for="email" class="block text-sm font-semibold mb-2">Email Address</label>
+                <input id="email" type="email" required autocomplete="email"
+                    class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label for="password" class="block text-sm font-semibold mb-2">Password</label>
+                <input id="password" type="password" required minlength="8" autocomplete="new-password"
+                    class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label for="setupToken" class="block text-sm font-semibold mb-2">Admin Setup Token</label>
+                <input id="setupToken" type="password" required autocomplete="off"
+                    class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <p id="message" class="text-sm text-red-600" role="status"></p>
+            <button type="submit"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition">
+                Create Admin Account
+            </button>
+        </form>
+
+        <p class="text-center text-sm text-slate-500 mt-6">
+            <a href="/login" class="text-blue-600 font-semibold hover:underline">Return to sign in</a>
+        </p>
+    </main>
+
+    <script>
+        document.getElementById("setupAdminForm").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const message = document.getElementById("message");
+
+            try {
+                const response = await fetch("/auth/setup-admin", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name: document.getElementById("name").value.trim(),
+                        email: document.getElementById("email").value.trim(),
+                        password: document.getElementById("password").value,
+                        setupToken: document.getElementById("setupToken").value
+                    })
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.textContent = data.message;
+                    return;
+                }
+
+                window.location.href = "/login";
+            } catch (error) {
+                message.textContent = "Unable to connect to server.";
+            }
+        });
+    </script>
+</body>
+</html>

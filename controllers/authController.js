@@ -1,5 +1,18 @@
 
 const User = require("../models/User");
+const crypto = require("crypto");
+
+function isValidSetupToken(token) {
+    const expectedToken = process.env.ADMIN_SETUP_TOKEN;
+    if (typeof token !== "string" || !expectedToken) {
+        return false;
+    }
+
+    const provided = Buffer.from(token);
+    const expected = Buffer.from(expectedToken);
+    return provided.length === expected.length &&
+        crypto.timingSafeEqual(provided, expected);
+}
 
 // USER REGISTRATION
 exports.register = (req, res) => {
@@ -53,6 +66,64 @@ exports.register = (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Registration failed."
+        });
+    }
+};
+
+exports.setupAdmin = (req, res) => {
+    try {
+        if (!process.env.ADMIN_SETUP_TOKEN || User.hasAdmin()) {
+            return res.status(404).json({
+                success: false,
+                message: "Admin setup is unavailable."
+            });
+        }
+
+        const { name, email, password, setupToken } = req.body;
+        if (
+            typeof name !== "string" || !name.trim() ||
+            typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password ||
+            typeof setupToken !== "string" || !setupToken
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "All fields are required."
+            });
+        }
+
+        if (!isValidSetupToken(setupToken)) {
+            return res.status(403).json({
+                success: false,
+                message: "Invalid setup token."
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters."
+            });
+        }
+
+        if (User.findByEmail(email.trim())) {
+            return res.status(409).json({
+                success: false,
+                message: "Email already registered."
+            });
+        }
+
+        User.create(name.trim(), email.trim(), password, "admin");
+
+        return res.status(201).json({
+            success: true,
+            message: "Admin account created. You can now log in."
+        });
+    } catch (error) {
+        console.error("Admin setup error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Admin setup failed."
         });
     }
 };
