@@ -11,6 +11,8 @@ if (isProduction && !sessionSecret) {
 const express = require("express");
 const session = require("express-session");
 const path = require("path");
+const PgSession = require("connect-pg-simple")(session);
+
 
 const db = require("./config/db");
 
@@ -34,19 +36,27 @@ if (isProduction) {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use(
-    session({
-        secret: sessionSecret || "helpdesk_secret_key",
-        resave: false,
-        saveUninitialized: false,
-        cookie: {
-            httpOnly: true,
-            secure: isProduction,
-            sameSite: "lax",
-            maxAge: 1000 * 60 * 60
-        }
-    })
-);
+const sessionOptions = {
+    secret: sessionSecret || "helpdesk_secret_key",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: "lax",
+        maxAge: 1000 * 60 * 60
+    }
+};
+
+if (process.env.DATABASE_URL) {
+    sessionOptions.store = new PgSession({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true
+    });
+}
+
+app.use(session(sessionOptions));
+
 
 // Static Files
 app.use(express.static(path.join(__dirname, "public")));
