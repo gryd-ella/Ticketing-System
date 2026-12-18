@@ -178,12 +178,8 @@
                     return;
                 }
 
-                message.className = data.notificationWarning
-                    ? "text-sm text-amber-700"
-                    : "text-sm text-green-600";
-                message.textContent = data.notificationWarning
-                    ? `Ticket submitted successfully. ${data.notificationWarning}`
-                    : `Ticket submitted successfully (${data.priority} priority).`;
+                message.className = "text-sm text-green-600";
+                message.textContent = `Ticket submitted successfully (${data.priority} priority).`;
 
                 document.getElementById("ticketForm").reset();
 

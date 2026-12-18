@@ -158,43 +158,51 @@ function displayTickets(tickets) {
         const actionCell = document.createElement("td");
         actionCell.className = "p-4";
 
-        const select = document.createElement("select");
-        select.className = "border rounded p-2 mb-2 w-full";
-
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = "Select technician";
-        select.appendChild(placeholder);
-
-        technicians.forEach(technician => {
-            const option = document.createElement("option");
-            option.value = technician.id;
-            option.textContent = technician.name;
-
-            if (String(technician.id) === String(ticket.technician_id)) {
-                option.selected = true;
-            }
-
-            select.appendChild(option);
-        });
-
-        const assignButton = document.createElement("button");
-        assignButton.textContent = "Assign";
-        assignButton.className =
-            "bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700 w-full";
-
-        assignButton.addEventListener("click", () => {
-            assignTechnician(ticket.id, select.value, assignButton);
-        });
-
         const viewLink = document.createElement("a");
         viewLink.href = `/ticket-view/${ticket.id}`;
         viewLink.textContent = "View";
         viewLink.className =
             "block text-blue-600 mt-2 hover:underline";
 
-        actionCell.appendChild(select);
-        actionCell.appendChild(assignButton);
+        if (ticket.status === "Resolved") {
+            const lockedMessage = document.createElement("p");
+            lockedMessage.className = "text-sm text-slate-500";
+            lockedMessage.textContent = "Closed — assignment locked";
+            actionCell.appendChild(lockedMessage);
+        } else {
+            const select = document.createElement("select");
+            select.className = "border rounded p-2 mb-2 w-full";
+
+            const placeholder = document.createElement("option");
+            placeholder.value = "";
+            placeholder.textContent = "Select technician";
+            select.appendChild(placeholder);
+
+            technicians.forEach(technician => {
+                const option = document.createElement("option");
+                option.value = technician.id;
+                option.textContent = technician.name;
+
+                if (String(technician.id) === String(ticket.technician_id)) {
+                    option.selected = true;
+                }
+
+                select.appendChild(option);
+            });
+
+            const assignButton = document.createElement("button");
+            assignButton.textContent = "Assign";
+            assignButton.className =
+                "bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700 w-full";
+
+            assignButton.addEventListener("click", () => {
+                assignTechnician(ticket.id, select.value, assignButton);
+            });
+
+            actionCell.appendChild(select);
+            actionCell.appendChild(assignButton);
+        }
+
         actionCell.appendChild(viewLink);
 
         row.appendChild(actionCell);
@@ -228,12 +236,7 @@ async function assignTechnician(ticketId, technicianId, button) {
             throw new Error(result.message || "Assignment failed.");
         }
 
-        showMessage(
-            result.notificationWarning
-                ? `${result.message} ${result.notificationWarning}`
-                : result.message,
-            Boolean(result.notificationWarning)
-        );
+        showMessage(result.message);
         await loadTickets();
 
     } catch (error) {

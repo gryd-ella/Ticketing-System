@@ -160,7 +160,7 @@ Configure SMTP delivery with environment variables; never commit SMTP credential
 | `EMAIL_USER` / `EMAIL_PASS` | Optional SMTP credentials; set both or neither |
 | `EMAIL_FROM` | Sender address shown on outgoing messages |
 
-Requesters and assigned technicians can exchange messages in the ticket conversation. Messages are saved in the application and email notifications are sent to the other participant when SMTP is configured. If SMTP is unavailable, messages still save and the UI reports that the notification failed. Composed ticket emails require SMTP delivery to succeed. New-ticket notifications go to administrators; assignments and technician responses notify the relevant technician/requester. Users can add or update phone numbers through **Profile**; ticket details show click-to-call links when a number is available.
+Requesters and assigned technicians can exchange messages in the in-app ticket conversation; these messages do not trigger email notifications. The ticket conversation is the primary messaging channel, and previously sent emails remain available in ticket email history. Users can add or update phone numbers through **Profile**; ticket details show click-to-call links when a number is available.
 
 Admins manage recurring weekly and one-off technician shifts from **Technician Shifts**. Technicians can view their own schedules. Shift times are recorded as the organization's local wall-clock times.
 

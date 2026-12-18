@@ -265,7 +265,7 @@
             });
         }
 
-        updateShiftFields();
+        if (isAdmin) updateShiftFields();
         Promise.all([loadTechnicians(), loadShifts()]).catch(error => {
             document.getElementById("listMessage").textContent = error.message;
         });

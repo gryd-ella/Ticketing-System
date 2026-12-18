@@ -24,6 +24,29 @@
         </div>
 
         <div class="bg-white rounded-xl shadow p-8 mt-6">
+            <h3 class="text-xl font-bold mb-4">Ticket Conversation</h3>
+            <p class="text-sm text-slate-600 mb-4">
+                Use this in-app conversation as the primary way to message about this ticket. Messages do not send email notifications.
+            </p>
+
+            <div id="ticketConversation" class="space-y-4 mb-6">
+                Loading conversation...
+            </div>
+
+            <form id="conversationForm">
+                <label for="conversationMessage" class="block font-semibold mb-2">Write a message</label>
+                <textarea id="conversationMessage" rows="4" maxlength="5000" required
+                    placeholder="Write a message about this ticket..."
+                    class="w-full border rounded-lg p-4"></textarea>
+                <button id="sendConversationButton" type="submit"
+                    class="mt-4 bg-blue-700 text-white px-6 py-2 rounded-lg hover:bg-blue-800">
+                    Send Message
+                </button>
+                <p id="conversationMessageStatus" role="status" class="mt-3 text-sm"></p>
+            </form>
+        </div>
+
+        <div class="bg-white rounded-xl shadow p-8 mt-6">
             <h3 class="text-xl font-bold mb-4">Response and Resolution Time</h3>
             <div id="responseTime" class="text-slate-600">
                 Loading time records...
@@ -63,50 +86,9 @@
 </div>
 <% } %>
 
-
-        <% if (user.role === "admin" || user.role === "technician") { %>
-        <div class="bg-white rounded-xl shadow p-8 mt-6">
-            <h3 class="text-xl font-bold mb-2">Email Requester</h3>
-            <p id="emailRecipient" class="text-sm text-slate-500 mb-4">Loading requester address...</p>
-            <form id="emailForm">
-                <textarea id="ticketEmailMessage" rows="4" maxlength="5000" required
-                    placeholder="Write an email update to the requester..."
-                    class="w-full border rounded-lg p-4"></textarea>
-                <button id="sendEmailButton" type="submit"
-                    class="mt-4 bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700">
-                    Send Email
-                </button>
-                <p id="emailMessageStatus" role="status" class="mt-3 text-sm"></p>
-            </form>
-        </div>
-        <% } %>
-
         <div class="bg-white rounded-xl shadow p-8 mt-6">
             <h3 class="text-xl font-bold mb-4">Ticket Email History</h3>
             <div id="ticketEmails" class="space-y-4">Loading email history...</div>
-        </div>
-
-        <div class="bg-white rounded-xl shadow p-8 mt-6">
-            <h3 class="text-xl font-bold mb-4">Ticket Conversation</h3>
-            <p class="text-sm text-slate-600 mb-4">
-                Messages are visible to the requester and assigned technician. Email notifications are sent when configured.
-            </p>
-
-            <div id="ticketConversation" class="space-y-4 mb-6">
-                Loading conversation...
-            </div>
-
-            <form id="conversationForm">
-                <label for="conversationMessage" class="block font-semibold mb-2">Write a message</label>
-                <textarea id="conversationMessage" rows="4" maxlength="5000" required
-                    placeholder="Write a message about this ticket..."
-                    class="w-full border rounded-lg p-4"></textarea>
-                <button id="sendConversationButton" type="submit"
-                    class="mt-4 bg-blue-700 text-white px-6 py-2 rounded-lg hover:bg-blue-800">
-                    Send Message
-                </button>
-                <p id="conversationMessageStatus" role="status" class="mt-3 text-sm"></p>
-            </form>
         </div>
 
         <div class="bg-white rounded-xl shadow p-8 mt-6">
@@ -391,10 +373,8 @@
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.message || "Unable to send message.");
                 input.value = "";
-                status.textContent = data.notificationWarning || data.message;
-                status.className = data.notificationWarning
-                    ? "mt-3 text-sm text-amber-700"
-                    : "mt-3 text-sm text-green-700";
+                status.textContent = data.message;
+                status.className = "mt-3 text-sm text-green-700";
                 await Promise.all([loadConversation(), loadTicketDetails(), loadResponseTime(), loadHistory()]);
             } catch (error) {
                 status.textContent = error.message;
@@ -437,54 +417,6 @@
                 container.textContent = error.message;
             }
         }
-
-        const emailForm = document.getElementById("emailForm");
-        if (emailForm) {
-            emailForm.addEventListener("submit", async event => {
-                event.preventDefault();
-                const sendButton = document.getElementById("sendEmailButton");
-                const status = document.getElementById("emailMessageStatus");
-                sendButton.disabled = true;
-                sendButton.textContent = "Sending...";
-                status.textContent = "";
-
-                try {
-                    const response = await fetch(`/tickets/${ticketId}/email`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            message: document.getElementById("ticketEmailMessage").value.trim()
-                        })
-                    });
-                    const data = await response.json();
-                    if (!response.ok) throw new Error(data.message || "Unable to send email.");
-                    document.getElementById("ticketEmailMessage").value = "";
-                    status.textContent = data.message;
-                    status.className = "mt-3 text-sm text-green-700";
-                    await loadEmails();
-                } catch (error) {
-                    status.textContent = error.message;
-                    status.className = "mt-3 text-sm text-red-600";
-                } finally {
-                    sendButton.disabled = false;
-                    sendButton.textContent = "Send Email";
-                }
-            });
-        }
-
-        async function loadEmailRecipient() {
-            const recipient = document.getElementById("emailRecipient");
-            if (!recipient) return;
-            try {
-                const response = await fetch(`/tickets/${ticketId}`);
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || "Unable to load requester.");
-                recipient.textContent = `To: ${data.ticket.requester_email || "No email address on file"}`;
-            } catch (error) {
-                recipient.textContent = error.message;
-            }
-        }
-
 
 // Update technician ticket status
 const statusForm = document.getElementById("statusForm");
@@ -539,7 +471,6 @@ if (statusForm) {
         loadHistory();
         loadConversation();
         loadEmails();
-        loadEmailRecipient();
     </script>
 
 </body>

@@ -3,30 +3,6 @@ const User = require("../models/User");
 const { detectSeverity, PRIORITIES } = require("../services/severity");
 const { sendEmail } = require("../services/emailService");
 
-async function sendNotifications(recipients, subject, text) {
-    const warnings = [];
-    const uniqueRecipients = [...new Set(recipients.filter(Boolean))];
-
-    if (!uniqueRecipients.length) {
-        return ["No email recipients are available for this notification."];
-    }
-
-    for (const recipient of uniqueRecipients) {
-        try {
-            await sendEmail({ to: recipient, subject, text });
-        } catch (error) {
-            console.error(`Email notification failed for ${recipient}:`, error);
-            warnings.push(`Email to ${recipient} failed: ${error.message}`);
-        }
-    }
-
-    return warnings;
-}
-
-function notificationFields(warnings) {
-    return warnings.length ? { notificationWarning: warnings.join(" ") } : {};
-}
-
 function canAccessTicket(user, ticket) {
     return user.role === "admin" ||
         (user.role === "staff" && ticket.user_id === user.id) ||
@@ -94,20 +70,13 @@ exports.createTicket = async (req, res) => {
         });
 
         const ticketId = result.lastInsertRowid;
-        const admins = await User.getAdmins();
-        const notificationWarning = await sendNotifications(
-            admins.map(admin => admin.email),
-            `New ${selectedPriority} ticket #${ticketId}: ${subject.trim()}`,
-            `A new ticket was submitted.\n\nTicket: #${ticketId}\nSubject: ${subject.trim()}\nCategory: ${category.trim()}\nPriority: ${selectedPriority}\n\n${description.trim()}`
-        );
 
         return res.status(201).json({
             success: true,
             message: "Ticket submitted successfully.",
             ticketId,
             priority: selectedPriority,
-            prioritySource: automaticPriority ? "Automatic" : "Manual",
-            ...notificationFields(notificationWarning)
+            prioritySource: automaticPriority ? "Automatic" : "Manual"
         });
 
     } catch (error) {
@@ -222,15 +191,6 @@ exports.assignTechnician = async (req, res) => {
             });
         }
 
-        const technician = await User.findById(technician_id);
-
-        if (!technician || technician.role !== "technician") {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid technician."
-            });
-        }
-
         const ticket = await Ticket.findById(ticketId);
 
         if (!ticket) {
@@ -240,25 +200,27 @@ exports.assignTechnician = async (req, res) => {
             });
         }
 
-        const previousTechnicianId = ticket.technician_id;
-        await Ticket.assignTechnician(ticketId, technician_id);
-
-        let notificationWarning = [];
-        if (String(previousTechnicianId || "") !== String(technician_id)) {
-            const previousTechnician = previousTechnicianId
-                ? await User.findById(previousTechnicianId)
-                : null;
-            notificationWarning = await sendNotifications(
-                [technician.email, previousTechnician?.email, ticket.requester_email],
-                `Ticket #${ticket.id} assigned: ${ticket.subject}`,
-                `Ticket #${ticket.id} has been assigned to ${technician.name}.\n\nSubject: ${ticket.subject}\nPriority: ${ticket.priority}\nStatus: ${ticket.status}`
-            );
+        if (ticket.status === "Resolved") {
+            return res.status(409).json({
+                success: false,
+                message: "This ticket is resolved; technician assignment is locked."
+            });
         }
+
+        const technician = await User.findById(technician_id);
+
+        if (!technician || technician.role !== "technician") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid technician."
+            });
+        }
+
+        await Ticket.assignTechnician(ticketId, technician_id);
 
         return res.json({
             success: true,
-            message: "Technician assigned successfully.",
-            ...notificationFields(notificationWarning)
+            message: "Technician assigned successfully."
         });
 
     } catch (error) {
@@ -496,16 +458,10 @@ exports.addTicketNote = async (req, res) => {
         }
 
         await Ticket.addNote(ticketId, technicianId, note.trim());
-        const notificationWarning = await sendNotifications(
-            [ticket.requester_email],
-            `Update on ticket #${ticket.id}: ${ticket.subject}`,
-            `Your technician sent an update on ticket #${ticket.id}.\n\n${note.trim()}`
-        );
 
         return res.status(201).json({
             success: true,
-            message: "Response sent successfully.",
-            ...notificationFields(notificationWarning)
+            message: "Response sent successfully."
         });
 
     } catch (error) {
@@ -616,22 +572,9 @@ exports.addTicketMessage = async (req, res) => {
             message.trim()
         );
 
-        const recipientEmail = user.role === "staff"
-            ? ticket.technician_email
-            : ticket.requester_email;
-        const recipientLabel = user.role === "staff" ? "technician" : "requester";
-        const notificationWarning = await sendNotifications(
-            [recipientEmail],
-            `New ${user.role} message on ticket #${ticket.id}: ${ticket.subject}`,
-            `${user.name} sent a message on ticket #${ticket.id}.\n\n${message.trim()}`
-        );
-
         return res.status(201).json({
             success: true,
-            message: "Message added to the ticket conversation.",
-            ...(notificationWarning.length
-                ? { notificationWarning: `Your message was saved, but the ${recipientLabel} email notification could not be sent. ${notificationWarning.join(" ")}` }
-                : {})
+            message: "Message added to the ticket conversation."
         });
     } catch (error) {
         console.error("Add ticket message error:", error);

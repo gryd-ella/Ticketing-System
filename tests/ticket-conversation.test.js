@@ -80,6 +80,7 @@ describe("ticket conversation", () => {
     });
 
     test("allows the requester and assigned technician to exchange messages", async () => {
+        sendEmail.mockClear();
         const requesterResponse = createResponse();
         await ticketController.addTicketMessage({
             params: { id: String(ticketId) },
@@ -88,9 +89,6 @@ describe("ticket conversation", () => {
         }, requesterResponse);
 
         expect(requesterResponse.statusCode).toBe(201);
-        expect(sendEmail).toHaveBeenLastCalledWith(expect.objectContaining({
-            to: "technician-conversation@example.test"
-        }));
 
         const technicianResponse = createResponse();
         await ticketController.addTicketMessage({
@@ -100,13 +98,32 @@ describe("ticket conversation", () => {
         }, technicianResponse);
 
         expect(technicianResponse.statusCode).toBe(201);
-        expect(sendEmail).toHaveBeenLastCalledWith(expect.objectContaining({
-            to: "requester-conversation@example.test"
-        }));
+        expect(sendEmail).not.toHaveBeenCalled();
         await expect(Ticket.getConversationMessages(ticketId)).resolves.toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ sender_role: "staff", message: "Can you check the printer?" }),
                 expect.objectContaining({ sender_role: "technician", message: "I am checking it now." })
+            ])
+        );
+    });
+
+    test("keeps explicitly composed ticket email available", async () => {
+        const response = createResponse();
+        await ticketController.sendTicketEmail({
+            params: { id: String(ticketId) },
+            body: { message: "A direct email update." },
+            session: { user: technician }
+        }, response);
+
+        expect(response.statusCode).toBe(201);
+        expect(sendEmail).toHaveBeenCalledWith({
+            to: "requester-conversation@example.test",
+            subject: `Update on ticket #${ticketId}: Printer outage`,
+            text: "A direct email update."
+        });
+        await expect(Ticket.getEmailMessages(ticketId)).resolves.toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ message: "A direct email update." })
             ])
         );
     });
@@ -120,5 +137,29 @@ describe("ticket conversation", () => {
         }, response);
 
         expect(response.statusCode).toBe(403);
+    });
+
+    test("locks technician assignment after the ticket is resolved", async () => {
+        const replacementTechnician = await User.create(
+            "Replacement Technician",
+            "replacement-technician@example.test",
+            "Password123!",
+            "technician"
+        );
+        await Ticket.updateStatus(ticketId, "Resolved", technician.id);
+
+        const response = createResponse();
+        await ticketController.assignTechnician({
+            params: { id: String(ticketId) },
+            body: { technician_id: replacementTechnician.lastInsertRowid },
+            session: { user: { id: 1, role: "admin" } }
+        }, response);
+
+        expect(response.statusCode).toBe(409);
+        expect(response.body.message).toMatch(/assignment is locked/i);
+        await expect(Ticket.findById(ticketId)).resolves.toMatchObject({
+            technician_id: technician.id,
+            status: "Resolved"
+        });
     });
 });
