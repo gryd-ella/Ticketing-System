@@ -4,35 +4,37 @@ const bcrypt = require("bcryptjs");
 const User = {
 
     // Register new user
-    create: (name, email, password, role = "staff") => {
+    create: async (name, email, password, role = "staff", phone = null) => {
         const hashedPassword = bcrypt.hashSync(password, 10);
 
-        return db.prepare(`
-            INSERT INTO users (name, email, password, role)
-            VALUES (?, ?, ?, ?)
-        `).run(
+        return db.run(`
+            INSERT INTO users (name, email, password, role, phone)
+            VALUES (?, ?, ?, ?, ?)
+            RETURNING id
+        `, [
             name,
             email.toLowerCase().trim(),
             hashedPassword,
-            role
-        );
+            role,
+            phone
+        ]);
     },
 
     // Find user by email
-    findByEmail: (email) => {
-        return db.prepare(`
+    findByEmail: email => {
+        return db.one(`
             SELECT * FROM users
             WHERE email = ?
-        `).get(email.toLowerCase().trim());
+        `, [email.toLowerCase().trim()]);
     },
 
     // Find user by ID
-    findById: (id) => {
-        return db.prepare(`
-            SELECT id, name, email, role, created_at
+    findById: id => {
+        return db.one(`
+            SELECT id, name, email, phone, role, created_at
             FROM users
             WHERE id = ?
-        `).get(id);
+        `, [id]);
     },
 
     // Verify password
@@ -42,30 +44,47 @@ const User = {
 
     // Get all users
     getAll: () => {
-        return db.prepare(`
-            SELECT id, name, email, role, created_at
+        return db.all(`
+            SELECT id, name, email, phone, role, created_at
             FROM users
             ORDER BY id DESC
-        `).all();
+        `);
     },
 
     // Get technicians
     getTechnicians: () => {
-        return db.prepare(`
-            SELECT id, name, email
+        return db.all(`
+            SELECT id, name, email, phone
             FROM users
             WHERE role = 'technician'
             ORDER BY name ASC
-        `).all();
+        `);
     },
 
-    hasAdmin: () => {
-        return Boolean(db.prepare(`
+    hasAdmin: async () => {
+        return Boolean(await db.one(`
             SELECT 1
             FROM users
             WHERE role = 'admin'
             LIMIT 1
-        `).get());
+        `));
+    },
+
+    getAdmins: () => {
+        return db.all(`
+            SELECT id, name, email
+            FROM users
+            WHERE role = 'admin'
+            ORDER BY id ASC
+        `);
+    },
+
+    updatePhone: (id, phone) => {
+        return db.run(`
+            UPDATE users
+            SET phone = ?
+            WHERE id = ?
+        `, [phone, id]);
     }
 
 };

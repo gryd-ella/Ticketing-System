@@ -51,6 +51,18 @@
             </div>
 
             <div>
+                <label class="block text-sm font-semibold mb-2">Phone Number (optional)</label>
+                <input
+                    type="tel"
+                    id="phone"
+                    maxlength="20"
+                    autocomplete="tel"
+                    placeholder="Include country code if possible"
+                    class="w-full border rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+            </div>
+
+            <div>
                 <label class="block text-sm font-semibold mb-2">Password</label>
                 <input
                     type="password"
@@ -116,6 +128,7 @@
 
             const name = document.getElementById("name").value.trim();
             const email = document.getElementById("email").value.trim();
+            const phone = document.getElementById("phone").value.trim();
             const password = document.getElementById("password").value;
             const confirmPassword = document.getElementById("confirmPassword").value;
             const role = document.getElementById("role").value;
@@ -132,7 +145,7 @@
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({ name, email, password, role })
+                    body: JSON.stringify({ name, email, phone, password, role })
                 });
 
                 const data = await response.json();

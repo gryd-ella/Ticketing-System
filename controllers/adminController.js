@@ -3,16 +3,16 @@ const Ticket = require("../models/Ticket");
 const User = require("../models/User");
 
 // GET ADMIN DASHBOARD STATISTICS
-exports.getDashboard = (req, res) => {
+exports.getDashboard = async (req, res) => {
     try {
-        const tickets = Ticket.getAll();
+        const tickets = await Ticket.getAll();
 
         const statistics = {
             totalTickets: tickets.length,
             openTickets: tickets.filter(t => t.status === "Open").length,
             inProgressTickets: tickets.filter(t => t.status === "In Progress").length,
             resolvedTickets: tickets.filter(t => t.status === "Resolved").length,
-            overdueTickets: Ticket.getOverdue().length
+            overdueTickets: (await Ticket.getOverdue()).length
         };
 
         return res.json({
@@ -31,9 +31,9 @@ exports.getDashboard = (req, res) => {
 };
 
 // GET ALL USERS
-exports.getAllUsers = (req, res) => {
+exports.getAllUsers = async (req, res) => {
     try {
-        const users = User.getAll();
+        const users = await User.getAll();
 
         return res.json({
             success: true,
@@ -51,9 +51,9 @@ exports.getAllUsers = (req, res) => {
 };
 
 // GET ALL TECHNICIANS
-exports.getTechnicians = (req, res) => {
+exports.getTechnicians = async (req, res) => {
     try {
-        const technicians = User.getTechnicians();
+        const technicians = await User.getTechnicians();
 
         return res.json({
             success: true,
@@ -71,9 +71,9 @@ exports.getTechnicians = (req, res) => {
 };
 
 // GET OVERDUE TICKETS
-exports.getOverdueTickets = (req, res) => {
+exports.getOverdueTickets = async (req, res) => {
     try {
-        const overdueTickets = Ticket.getOverdue();
+        const overdueTickets = await Ticket.getOverdue();
 
         return res.json({
             success: true,
@@ -92,13 +92,12 @@ exports.getOverdueTickets = (req, res) => {
 };
 
 // GET RESPONSE TIME REPORT
-exports.getResponseTimeReport = (req, res) => {
+exports.getResponseTimeReport = async (req, res) => {
     try {
-        const tickets = Ticket.getAll();
-
-        const report = tickets.map(ticket => {
-            return Ticket.getResponseTime(ticket.id);
-        });
+        const tickets = await Ticket.getAll();
+        const report = await Promise.all(
+            tickets.map(ticket => Ticket.getResponseTime(ticket.id))
+        );
 
         return res.json({
             success: true,

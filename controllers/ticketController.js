@@ -1,38 +1,113 @@
 const Ticket = require("../models/Ticket");
 const User = require("../models/User");
+const { detectSeverity, PRIORITIES } = require("../services/severity");
+const { sendEmail } = require("../services/emailService");
+
+async function sendNotifications(recipients, subject, text) {
+    const warnings = [];
+    const uniqueRecipients = [...new Set(recipients.filter(Boolean))];
+
+    if (!uniqueRecipients.length) {
+        return ["No email recipients are available for this notification."];
+    }
+
+    for (const recipient of uniqueRecipients) {
+        try {
+            await sendEmail({ to: recipient, subject, text });
+        } catch (error) {
+            console.error(`Email notification failed for ${recipient}:`, error);
+            warnings.push(`Email to ${recipient} failed: ${error.message}`);
+        }
+    }
+
+    return warnings;
+}
+
+function notificationFields(warnings) {
+    return warnings.length ? { notificationWarning: warnings.join(" ") } : {};
+}
+
+function canAccessTicket(user, ticket) {
+    return user.role === "admin" ||
+        (user.role === "staff" && ticket.user_id === user.id) ||
+        (user.role === "technician" && ticket.technician_id === user.id);
+}
+
+exports.suggestSeverity = (req, res) => {
+    const { subject, category, description } = req.body;
+    if (
+        typeof subject !== "string" ||
+        typeof category !== "string" ||
+        typeof description !== "string"
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Subject, category, and description must be text."
+        });
+    }
+
+    return res.json({
+        success: true,
+        priority: detectSeverity({ subject, category, description })
+    });
+};
+
 // SUBMIT NEW TICKET
-exports.createTicket = (req, res) => {
+exports.createTicket = async (req, res) => {
     try {
         const { subject, category, priority, description } = req.body;
 
-        if (!subject || !category || !priority || !description) {
+        if (
+            typeof subject !== "string" || !subject.trim() ||
+            typeof category !== "string" || !category.trim() ||
+            typeof description !== "string" || !description.trim()
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "All ticket fields are required."
+                message: "Subject, category, and description are required."
             });
         }
 
-        const validPriorities = ["Low", "Medium", "High", "Urgent"];
+        const automaticPriority = priority === undefined ||
+            priority === null ||
+            priority === "" ||
+            priority === "auto" ||
+            priority === "Auto";
+        const selectedPriority = automaticPriority
+            ? detectSeverity({ subject, category, description })
+            : priority;
 
-        if (!validPriorities.includes(priority)) {
+        if (!PRIORITIES.includes(selectedPriority)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid ticket priority."
             });
         }
 
-        const result = Ticket.create({
+        const result = await Ticket.create({
             user_id: req.session.user.id,
             subject: subject.trim(),
             category: category.trim(),
-            priority,
+            priority: selectedPriority,
+            priority_source: automaticPriority ? "Automatic" : "Manual",
             description: description.trim()
         });
+
+        const ticketId = result.lastInsertRowid;
+        const admins = await User.getAdmins();
+        const notificationWarning = await sendNotifications(
+            admins.map(admin => admin.email),
+            `New ${selectedPriority} ticket #${ticketId}: ${subject.trim()}`,
+            `A new ticket was submitted.\n\nTicket: #${ticketId}\nSubject: ${subject.trim()}\nCategory: ${category.trim()}\nPriority: ${selectedPriority}\n\n${description.trim()}`
+        );
 
         return res.status(201).json({
             success: true,
             message: "Ticket submitted successfully.",
-            ticketId: result.lastInsertRowid
+            ticketId,
+            priority: selectedPriority,
+            prioritySource: automaticPriority ? "Automatic" : "Manual",
+            ...notificationFields(notificationWarning)
         });
 
     } catch (error) {
@@ -46,9 +121,9 @@ exports.createTicket = (req, res) => {
 };
 
 // GET LOGGED-IN USER'S TICKETS
-exports.getMyTickets = (req, res) => {
+exports.getMyTickets = async (req, res) => {
     try {
-        const tickets = Ticket.getByUser(req.session.user.id);
+        const tickets = await Ticket.getByUser(req.session.user.id);
 
         return res.json({
             success: true,
@@ -66,9 +141,9 @@ exports.getMyTickets = (req, res) => {
 };
 
 // GET ALL TICKETS (ADMIN AND TECHNICIAN)
-exports.getAllTickets = (req, res) => {
+exports.getAllTickets = async (req, res) => {
     try {
-        const tickets = Ticket.getAll();
+        const tickets = await Ticket.getAll();
 
         return res.json({
             success: true,
@@ -86,9 +161,9 @@ exports.getAllTickets = (req, res) => {
 };
 
 // GET SINGLE TICKET
-exports.getTicketById = (req, res) => {
+exports.getTicketById = async (req, res) => {
     try {
-        const ticket = Ticket.findById(req.params.id);
+        const ticket = await Ticket.findById(req.params.id);
 
         if (!ticket) {
             return res.status(404).json({
@@ -135,7 +210,7 @@ exports.getTicketById = (req, res) => {
 };
 
 // ASSIGN TECHNICIAN (ADMIN ONLY)
-exports.assignTechnician = (req, res) => {
+exports.assignTechnician = async (req, res) => {
     try {
         const { technician_id } = req.body;
         const ticketId = req.params.id;
@@ -147,7 +222,7 @@ exports.assignTechnician = (req, res) => {
             });
         }
 
-        const technician = User.findById(technician_id);
+        const technician = await User.findById(technician_id);
 
         if (!technician || technician.role !== "technician") {
             return res.status(400).json({
@@ -156,7 +231,7 @@ exports.assignTechnician = (req, res) => {
             });
         }
 
-        const ticket = Ticket.findById(ticketId);
+        const ticket = await Ticket.findById(ticketId);
 
         if (!ticket) {
             return res.status(404).json({
@@ -165,11 +240,25 @@ exports.assignTechnician = (req, res) => {
             });
         }
 
-        Ticket.assignTechnician(ticketId, technician_id);
+        const previousTechnicianId = ticket.technician_id;
+        await Ticket.assignTechnician(ticketId, technician_id);
+
+        let notificationWarning = [];
+        if (String(previousTechnicianId || "") !== String(technician_id)) {
+            const previousTechnician = previousTechnicianId
+                ? await User.findById(previousTechnicianId)
+                : null;
+            notificationWarning = await sendNotifications(
+                [technician.email, previousTechnician?.email, ticket.requester_email],
+                `Ticket #${ticket.id} assigned: ${ticket.subject}`,
+                `Ticket #${ticket.id} has been assigned to ${technician.name}.\n\nSubject: ${ticket.subject}\nPriority: ${ticket.priority}\nStatus: ${ticket.status}`
+            );
+        }
 
         return res.json({
             success: true,
-            message: "Technician assigned successfully."
+            message: "Technician assigned successfully.",
+            ...notificationFields(notificationWarning)
         });
 
     } catch (error) {
@@ -184,10 +273,10 @@ exports.assignTechnician = (req, res) => {
 
 
 // GET ASSIGNED TICKETS (TECHNICIAN ONLY)
-exports.getAssignedTickets = (req, res) => {
+exports.getAssignedTickets = async (req, res) => {
     try {
         const technicianId = req.session.user.id;
-        const tickets = Ticket.getByTechnician(technicianId);
+        const tickets = await Ticket.getByTechnician(technicianId);
 
         return res.json({
             success: true,
@@ -206,12 +295,12 @@ exports.getAssignedTickets = (req, res) => {
 
 // UPDATE TICKET STATUS
  
-exports.updateTicketStatus = (req, res) => {
+exports.updateTicketStatus = async (req, res) => {
     try {
         const { status } = req.body;
         const ticketId = req.params.id;
 
-        const ticket = Ticket.findById(ticketId);
+        const ticket = await Ticket.findById(ticketId);
 
         if (!ticket) {
             return res.status(404).json({
@@ -243,7 +332,7 @@ exports.updateTicketStatus = (req, res) => {
             });
         }
 
-        Ticket.updateStatus(
+        await Ticket.updateStatus(
             ticketId,
             status,
             req.session.user.id
@@ -266,9 +355,9 @@ exports.updateTicketStatus = (req, res) => {
 
 
 // GET TICKET HISTORY
-exports.getTicketHistory = (req, res) => {
+exports.getTicketHistory = async (req, res) => {
     try {
-        const ticket = Ticket.findById(req.params.id);
+        const ticket = await Ticket.findById(req.params.id);
 
         if (!ticket) {
             return res.status(404).json({
@@ -299,7 +388,7 @@ exports.getTicketHistory = (req, res) => {
     });
 }
 
-        const history = Ticket.getHistory(req.params.id);
+        const history = await Ticket.getHistory(req.params.id);
 
         return res.json({
             success: true,
@@ -317,9 +406,9 @@ exports.getTicketHistory = (req, res) => {
 };
 
 // GET RESPONSE AND RESOLUTION TIME
-exports.getTicketResponseTime = (req, res) => {
+exports.getTicketResponseTime = async (req, res) => {
     try {
-        const ticket = Ticket.findById(req.params.id);
+        const ticket = await Ticket.findById(req.params.id);
 
         if (!ticket) {
             return res.status(404).json({
@@ -350,7 +439,7 @@ exports.getTicketResponseTime = (req, res) => {
        });
 }
 
-        const responseTime = Ticket.getResponseTime(req.params.id);
+        const responseTime = await Ticket.getResponseTime(req.params.id);
 
         return res.json({
             success: true,
@@ -371,25 +460,26 @@ exports.getTicketResponseTime = (req, res) => {
 };
 
 // ADD TECHNICIAN RESPONSE
-exports.addTicketNote = (req, res) => {
-
-console.log("ADD TICKET NOTE FUNCTION CALLED");
-console.log("Ticket ID:", req.params.id);
-console.log("Logged-in user:", req.session.user);
-
+exports.addTicketNote = async (req, res) => {
     try {
         const ticketId = req.params.id;
         const technicianId = req.session.user.id;
         const { note } = req.body;
 
-        if (!note || !note.trim()) {
+        if (typeof note !== "string" || !note.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Response cannot be empty."
             });
         }
+        if (note.trim().length > 5000) {
+            return res.status(400).json({
+                success: false,
+                message: "Response must be 5000 characters or fewer."
+            });
+        }
 
-        const ticket = Ticket.findById(ticketId);
+        const ticket = await Ticket.findById(ticketId);
 
         if (!ticket) {
             return res.status(404).json({
@@ -405,17 +495,17 @@ console.log("Logged-in user:", req.session.user);
             });
         }
 
-        console.log("MODEL FILE:", require.resolve("../models/Ticket"));
-console.log("ADDNOTE FUNCTION:", Ticket.addNote.toString());
-
-        const result = Ticket.addNote(ticketId, technicianId, note.trim());
-
-console.log("TECHNICIAN RESPONSE SAVED:", result);
-console.log("UPDATED TICKET:", Ticket.findById(ticketId));
+        await Ticket.addNote(ticketId, technicianId, note.trim());
+        const notificationWarning = await sendNotifications(
+            [ticket.requester_email],
+            `Update on ticket #${ticket.id}: ${ticket.subject}`,
+            `Your technician sent an update on ticket #${ticket.id}.\n\n${note.trim()}`
+        );
 
         return res.status(201).json({
             success: true,
-            message: "Response sent successfully."
+            message: "Response sent successfully.",
+            ...notificationFields(notificationWarning)
         });
 
     } catch (error) {
@@ -428,12 +518,157 @@ console.log("UPDATED TICKET:", Ticket.findById(ticketId));
     }
 };
 
+exports.sendTicketEmail = async (req, res) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id);
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Ticket not found." });
+        }
+
+        if (!canAccessTicket(req.session.user, ticket)) {
+            return res.status(403).json({ success: false, message: "You cannot access this ticket." });
+        }
+
+        const { message } = req.body;
+        if (typeof message !== "string" || !message.trim()) {
+            return res.status(400).json({ success: false, message: "Email message cannot be empty." });
+        }
+        if (message.trim().length > 5000) {
+            return res.status(400).json({ success: false, message: "Email message must be 5000 characters or fewer." });
+        }
+        if (!ticket.requester_email) {
+            return res.status(409).json({ success: false, message: "The requester has no email address." });
+        }
+
+        const subject = `Update on ticket #${ticket.id}: ${ticket.subject}`;
+        await sendEmail({
+            to: ticket.requester_email,
+            subject,
+            text: message.trim()
+        });
+        await Ticket.addEmailMessage(
+            ticket.id,
+            req.session.user.id,
+            ticket.requester_email,
+            subject,
+            message.trim()
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: `Email sent to ${ticket.requester_email}.`
+        });
+    } catch (error) {
+        console.error("Send ticket email error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to send ticket email."
+        });
+    }
+};
+
+exports.getTicketEmails = async (req, res) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id);
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Ticket not found." });
+        }
+
+        if (!canAccessTicket(req.session.user, ticket)) {
+            return res.status(403).json({ success: false, message: "You cannot access this ticket." });
+        }
+
+        const messages = await Ticket.getEmailMessages(ticket.id);
+        return res.json({ success: true, messages });
+    } catch (error) {
+        console.error("Get ticket emails error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve ticket emails."
+        });
+    }
+};
+
+exports.addTicketMessage = async (req, res) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id);
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Ticket not found." });
+        }
+
+        const user = req.session.user;
+        if (!canAccessTicket(user, ticket)) {
+            return res.status(403).json({ success: false, message: "You cannot access this ticket." });
+        }
+
+        const { message } = req.body;
+        if (typeof message !== "string" || !message.trim()) {
+            return res.status(400).json({ success: false, message: "Message cannot be empty." });
+        }
+        if (message.trim().length > 5000) {
+            return res.status(400).json({ success: false, message: "Message must be 5000 characters or fewer." });
+        }
+
+        await Ticket.addConversationMessage(
+            ticket.id,
+            user.id,
+            user.role,
+            message.trim()
+        );
+
+        const recipientEmail = user.role === "staff"
+            ? ticket.technician_email
+            : ticket.requester_email;
+        const recipientLabel = user.role === "staff" ? "technician" : "requester";
+        const notificationWarning = await sendNotifications(
+            [recipientEmail],
+            `New ${user.role} message on ticket #${ticket.id}: ${ticket.subject}`,
+            `${user.name} sent a message on ticket #${ticket.id}.\n\n${message.trim()}`
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: "Message added to the ticket conversation.",
+            ...(notificationWarning.length
+                ? { notificationWarning: `Your message was saved, but the ${recipientLabel} email notification could not be sent. ${notificationWarning.join(" ")}` }
+                : {})
+        });
+    } catch (error) {
+        console.error("Add ticket message error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to send ticket message."
+        });
+    }
+};
+
+exports.getTicketConversation = async (req, res) => {
+    try {
+        const ticket = await Ticket.findById(req.params.id);
+        if (!ticket) {
+            return res.status(404).json({ success: false, message: "Ticket not found." });
+        }
+
+        if (!canAccessTicket(req.session.user, ticket)) {
+            return res.status(403).json({ success: false, message: "You cannot access this ticket." });
+        }
+
+        const messages = await Ticket.getConversationMessages(ticket.id);
+        return res.json({ success: true, messages });
+    } catch (error) {
+        console.error("Get ticket conversation error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve ticket conversation."
+        });
+    }
+};
 
 // GET TICKET RESPONSES
-exports.getTicketNotes = (req, res) => {
+exports.getTicketNotes = async (req, res) => {
     try {
         const ticketId = req.params.id;
-        const ticket = Ticket.findById(ticketId);
+        const ticket = await Ticket.findById(ticketId);
 
         if (!ticket) {
             return res.status(404).json({
@@ -458,7 +693,7 @@ exports.getTicketNotes = (req, res) => {
             });
         }
 
-        const notes = Ticket.getNotes(ticketId);
+        const notes = await Ticket.getNotes(ticketId);
 
         return res.json({
             success: true,

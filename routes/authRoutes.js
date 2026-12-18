@@ -19,5 +19,6 @@ router.post("/logout", isAuthenticated, authController.logout);
 
 // Get current logged-in user
 router.get("/me", isAuthenticated, authController.getCurrentUser);
+router.patch("/profile", isAuthenticated, authController.updateProfile);
 
 module.exports = router;

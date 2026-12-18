@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technician Shifts | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+    <nav class="bg-blue-700 text-white px-6 py-4 flex justify-between">
+        <h1 class="text-xl font-bold">Technician Shifts</h1>
+        <a href="/dashboard" class="hover:underline">Dashboard</a>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6">
+        <h2 class="text-3xl font-bold text-slate-800 mb-2">Shift Schedule</h2>
+        <p class="text-slate-600 mb-6">
+            <% if (user.role === "admin") { %>
+                Create and maintain recurring weekly shifts and one-off shifts.
+            <% } else { %>
+                View your assigned weekly and one-off shifts.
+            <% } %>
+        </p>
+
+        <% if (user.role === "admin") { %>
+        <section class="bg-white rounded-xl shadow p-6 mb-6">
+            <h3 id="formTitle" class="text-xl font-bold mb-4">Add technician shift</h3>
+            <form id="shiftForm" class="grid md:grid-cols-2 gap-4">
+                <label class="block">
+                    <span class="font-semibold">Technician</span>
+                    <select id="technicianId" required class="mt-2 w-full border rounded-lg p-3"></select>
+                </label>
+                <label class="block">
+                    <span class="font-semibold">Schedule type</span>
+                    <select id="shiftType" required class="mt-2 w-full border rounded-lg p-3">
+                        <option value="weekly">Weekly recurring</option>
+                        <option value="one_off">One-off date</option>
+                    </select>
+                </label>
+                <label id="weekdayField" class="block">
+                    <span class="font-semibold">Weekday</span>
+                    <select id="dayOfWeek" class="mt-2 w-full border rounded-lg p-3">
+                        <option value="0">Sunday</option>
+                        <option value="1">Monday</option>
+                        <option value="2">Tuesday</option>
+                        <option value="3">Wednesday</option>
+                        <option value="4">Thursday</option>
+                        <option value="5">Friday</option>
+                        <option value="6">Saturday</option>
+                    </select>
+                </label>
+                <label id="dateField" class="block hidden">
+                    <span class="font-semibold">Shift date</span>
+                    <input id="shiftDate" type="date" class="mt-2 w-full border rounded-lg p-3">
+                </label>
+                <label class="block">
+                    <span class="font-semibold">Start time</span>
+                    <input id="startTime" type="time" required class="mt-2 w-full border rounded-lg p-3">
+                </label>
+                <label class="block">
+                    <span class="font-semibold">End time</span>
+                    <input id="endTime" type="time" required class="mt-2 w-full border rounded-lg p-3">
+                </label>
+                <div class="md:col-span-2 flex gap-3 items-center">
+                    <button id="saveShiftButton" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-semibold">
+                        Save Shift
+                    </button>
+                    <button id="cancelEditButton" type="button" class="hidden bg-slate-200 px-5 py-3 rounded-lg">
+                        Cancel Edit
+                    </button>
+                    <p id="formMessage" role="status" class="text-sm"></p>
+                </div>
+            </form>
+        </section>
+        <% } %>
+
+        <section class="bg-white rounded-xl shadow overflow-x-auto p-6">
+            <h3 class="text-xl font-bold mb-4"><%= user.role === "admin" ? "All Technician Shifts" : "My Shifts" %></h3>
+            <p id="listMessage" role="status" class="text-sm text-red-600 mb-3"></p>
+            <table class="w-full text-left">
+                <thead class="bg-slate-100">
+                    <tr>
+                        <% if (user.role === "admin") { %><th class="p-3">Technician</th><% } %>
+                        <th class="p-3">Schedule</th>
+                        <th class="p-3">Hours</th>
+                        <% if (user.role === "admin") { %><th class="p-3">Actions</th><% } %>
+                    </tr>
+                </thead>
+                <tbody id="shiftList">
+                    <tr><td class="p-4 text-slate-500">Loading shifts...</td></tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        const isAdmin = <%= user.role === "admin" %>;
+        const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        let shifts = [];
+        let editingId = null;
+
+        const shiftForm = document.getElementById("shiftForm");
+        const formMessage = document.getElementById("formMessage");
+
+        function updateShiftFields() {
+            const weekly = document.getElementById("shiftType").value === "weekly";
+            document.getElementById("weekdayField").classList.toggle("hidden", !weekly);
+            document.getElementById("dateField").classList.toggle("hidden", weekly);
+            document.getElementById("dayOfWeek").required = weekly;
+            document.getElementById("shiftDate").required = !weekly;
+        }
+
+        function showFormMessage(text, isError = false) {
+            formMessage.textContent = text;
+            formMessage.className = isError ? "text-sm text-red-600" : "text-sm text-green-700";
+        }
+
+        async function loadTechnicians() {
+            if (!isAdmin) return;
+            const response = await fetch("/admin/technicians");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Unable to load technicians.");
+
+            const select = document.getElementById("technicianId");
+            select.innerHTML = "";
+            (data.technicians || []).forEach(technician => {
+                const option = document.createElement("option");
+                option.value = technician.id;
+                option.textContent = technician.name;
+                select.appendChild(option);
+            });
+            if (!select.options.length) {
+                select.add(new Option("No technicians available", ""));
+                select.disabled = true;
+                document.getElementById("saveShiftButton").disabled = true;
+            }
+        }
+
+        async function loadShifts() {
+            const response = await fetch("/shifts");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Unable to load shifts.");
+
+            shifts = data.shifts || [];
+            renderShifts();
+        }
+
+        function renderShifts() {
+            const body = document.getElementById("shiftList");
+            body.innerHTML = "";
+            if (!shifts.length) {
+                const row = body.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = isAdmin ? 4 : 2;
+                cell.className = "p-4 text-center text-slate-500";
+                cell.textContent = "No shifts scheduled.";
+                return;
+            }
+
+            shifts.forEach(shift => {
+                const row = body.insertRow();
+                row.className = "border-t";
+                if (isAdmin) {
+                    const technician = row.insertCell();
+                    technician.className = "p-3";
+                    technician.textContent = shift.technician_name;
+                }
+
+                const schedule = row.insertCell();
+                schedule.className = "p-3";
+                schedule.textContent = shift.shift_type === "weekly"
+                    ? `Every ${weekdays[shift.day_of_week]}`
+                    : new Date(`${shift.shift_date}T00:00:00`).toLocaleDateString();
+
+                const hours = row.insertCell();
+                hours.className = "p-3";
+                hours.textContent = `${shift.start_time}–${shift.end_time}`;
+
+                if (isAdmin) {
+                    const actions = row.insertCell();
+                    actions.className = "p-3 whitespace-nowrap";
+                    const editButton = document.createElement("button");
+                    editButton.textContent = "Edit";
+                    editButton.className = "text-blue-700 hover:underline mr-4";
+                    editButton.addEventListener("click", () => beginEdit(shift));
+                    const deleteButton = document.createElement("button");
+                    deleteButton.textContent = "Delete";
+                    deleteButton.className = "text-red-700 hover:underline";
+                    deleteButton.addEventListener("click", () => deleteShift(shift.id));
+                    actions.append(editButton, deleteButton);
+                }
+            });
+        }
+
+        function beginEdit(shift) {
+            editingId = shift.id;
+            document.getElementById("formTitle").textContent = "Edit technician shift";
+            document.getElementById("technicianId").value = shift.technician_id;
+            document.getElementById("shiftType").value = shift.shift_type;
+            document.getElementById("dayOfWeek").value = shift.day_of_week ?? "1";
+            document.getElementById("shiftDate").value = shift.shift_date || "";
+            document.getElementById("startTime").value = shift.start_time;
+            document.getElementById("endTime").value = shift.end_time;
+            document.getElementById("saveShiftButton").textContent = "Update Shift";
+            document.getElementById("cancelEditButton").classList.remove("hidden");
+            updateShiftFields();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function resetForm() {
+            editingId = null;
+            shiftForm.reset();
+            document.getElementById("formTitle").textContent = "Add technician shift";
+            document.getElementById("saveShiftButton").textContent = "Save Shift";
+            document.getElementById("cancelEditButton").classList.add("hidden");
+            updateShiftFields();
+            showFormMessage("");
+        }
+
+        async function deleteShift(id) {
+            if (!window.confirm("Delete this technician shift?")) return;
+            try {
+                const response = await fetch(`/shifts/${id}`, { method: "DELETE" });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || "Unable to delete shift.");
+                if (String(editingId) === String(id)) resetForm();
+                await loadShifts();
+            } catch (error) {
+                document.getElementById("listMessage").textContent = error.message;
+            }
+        }
+
+        if (isAdmin) {
+            document.getElementById("shiftType").addEventListener("change", updateShiftFields);
+            document.getElementById("cancelEditButton").addEventListener("click", resetForm);
+            shiftForm.addEventListener("submit", async event => {
+                event.preventDefault();
+                showFormMessage("");
+
+                const shiftType = document.getElementById("shiftType").value;
+                const shift = {
+                    technician_id: Number(document.getElementById("technicianId").value),
+                    shift_type: shiftType,
+                    start_time: document.getElementById("startTime").value,
+                    end_time: document.getElementById("endTime").value,
+                    ...(shiftType === "weekly"
+                        ? { day_of_week: Number(document.getElementById("dayOfWeek").value) }
+                        : { shift_date: document.getElementById("shiftDate").value })
+                };
+
+                try {
+                    const response = await fetch(editingId ? `/shifts/${editingId}` : "/shifts", {
+                        method: editingId ? "PUT" : "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(shift)
+                    });
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || "Unable to save shift.");
+                    resetForm();
+                    showFormMessage(data.message);
+                    await loadShifts();
+                } catch (error) {
+                    showFormMessage(error.message, true);
+                }
+            });
+        }
+
+        updateShiftFields();
+        Promise.all([loadTechnicians(), loadShifts()]).catch(error => {
+            document.getElementById("listMessage").textContent = error.message;
+        });
+    </script>
+</body>
+</html>

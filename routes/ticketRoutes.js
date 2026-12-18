@@ -11,6 +11,13 @@ const {
 
 // Staff submits a ticket
 router.post(
+    "/severity",
+    isAuthenticated,
+    authorizeRole("staff"),
+    ticketController.suggestSeverity
+);
+
+router.post(
     "/",
     isAuthenticated,
     authorizeRole("staff"),
@@ -87,6 +94,32 @@ router.post(
     isAuthenticated,
     authorizeRole("technician"),
     ticketController.addTicketNote
+);
+
+router.post(
+    "/:id/email",
+    isAuthenticated,
+    authorizeRole("admin", "technician"),
+    ticketController.sendTicketEmail
+);
+
+router.get(
+    "/:id/email",
+    isAuthenticated,
+    ticketController.getTicketEmails
+);
+
+router.get(
+    "/:id/messages",
+    isAuthenticated,
+    ticketController.getTicketConversation
+);
+
+router.post(
+    "/:id/messages",
+    isAuthenticated,
+    authorizeRole("admin", "staff", "technician"),
+    ticketController.addTicketMessage
 );
 
 // Staff, technician, and admin view responses

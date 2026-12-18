@@ -1,6 +1,7 @@
 
 const User = require("../models/User");
 const crypto = require("crypto");
+const { normalizePhone } = require("../services/phone");
 
 function isValidSetupToken(token) {
     const expectedToken = process.env.ADMIN_SETUP_TOKEN;
@@ -15,9 +16,9 @@ function isValidSetupToken(token) {
 }
 
 // USER REGISTRATION
-exports.register = (req, res) => {
+exports.register = async (req, res) => {
     try {
-        const { name, email, password, role } = req.body;
+        const { name, email, password, role, phone } = req.body;
 
         if (!name || !email || !password || !role) {
             return res.status(400).json({
@@ -42,18 +43,27 @@ exports.register = (req, res) => {
             });
         }
 
-        if (User.findByEmail(email.trim())) {
+        const normalizedPhone = normalizePhone(phone);
+        if (normalizedPhone.error) {
+            return res.status(400).json({
+                success: false,
+                message: normalizedPhone.error
+            });
+        }
+
+        if (await User.findByEmail(email.trim())) {
             return res.status(409).json({
                 success: false,
                 message: "Email already registered."
             });
         }
 
-        User.create(
+        await User.create(
             name.trim(),
             email.trim(),
             password,
-            role.toLowerCase()
+            role.toLowerCase(),
+            normalizedPhone.value
         );
 
         return res.status(201).json({
@@ -70,9 +80,9 @@ exports.register = (req, res) => {
     }
 };
 
-exports.setupAdmin = (req, res) => {
+exports.setupAdmin = async (req, res) => {
     try {
-        if (!process.env.ADMIN_SETUP_TOKEN || User.hasAdmin()) {
+        if (!process.env.ADMIN_SETUP_TOKEN || await User.hasAdmin()) {
             return res.status(404).json({
                 success: false,
                 message: "Admin setup is unavailable."
@@ -106,14 +116,14 @@ exports.setupAdmin = (req, res) => {
             });
         }
 
-        if (User.findByEmail(email.trim())) {
+        if (await User.findByEmail(email.trim())) {
             return res.status(409).json({
                 success: false,
                 message: "Email already registered."
             });
         }
 
-        User.create(name.trim(), email.trim(), password, "admin");
+        await User.create(name.trim(), email.trim(), password, "admin");
 
         return res.status(201).json({
             success: true,
@@ -129,7 +139,7 @@ exports.setupAdmin = (req, res) => {
 };
 
 // USER LOGIN
-exports.login = (req, res) => {
+exports.login = async (req, res) => {
     try {
         const { email, password } = req.body;
 
@@ -140,7 +150,7 @@ exports.login = (req, res) => {
             });
         }
 
-        const user = User.findByEmail(email);
+        const user = await User.findByEmail(email);
 
         if (!user || !User.verifyPassword(password, user.password)) {
             return res.status(401).json({
@@ -153,6 +163,7 @@ exports.login = (req, res) => {
             id: user.id,
             name: user.name,
             email: user.email,
+            phone: user.phone,
             role: user.role
         };
 
@@ -167,6 +178,32 @@ exports.login = (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Login failed."
+        });
+    }
+};
+
+exports.updateProfile = async (req, res) => {
+    const normalizedPhone = normalizePhone(req.body.phone);
+    if (normalizedPhone.error) {
+        return res.status(400).json({
+            success: false,
+            message: normalizedPhone.error
+        });
+    }
+
+    try {
+        await User.updatePhone(req.session.user.id, normalizedPhone.value);
+        req.session.user.phone = normalizedPhone.value;
+        return res.json({
+            success: true,
+            message: "Phone number updated.",
+            user: req.session.user
+        });
+    } catch (error) {
+        console.error("Update profile error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update profile."
         });
     }
 };

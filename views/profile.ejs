@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+    <nav class="bg-blue-700 text-white px-6 py-4 flex justify-between">
+        <h1 class="text-xl font-bold">IT Help Desk</h1>
+        <a href="/dashboard" class="hover:underline">Dashboard</a>
+    </nav>
+
+    <main class="max-w-xl mx-auto p-6">
+        <div class="bg-white rounded-xl shadow p-8">
+            <h2 class="text-2xl font-bold mb-2">My Profile</h2>
+            <p class="text-slate-600 mb-6">
+                Keep your phone number up to date so the support team can call you.
+            </p>
+
+            <form id="profileForm" class="space-y-4">
+                <div>
+                    <label class="block font-semibold mb-2" for="phone">Phone number</label>
+                    <input id="phone" name="phone" type="tel" autocomplete="tel"
+                        maxlength="20" placeholder="+1 555 123 4567"
+                        class="w-full border rounded-lg px-4 py-3">
+                    <p class="text-sm text-slate-500 mt-1">Optional; include your country code when possible.</p>
+                </div>
+                <p id="message" role="status" class="text-sm"></p>
+                <button class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-semibold">
+                    Save Phone Number
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <script>
+        const phoneInput = document.getElementById("phone");
+        const message = document.getElementById("message");
+
+        async function loadProfile() {
+            const response = await fetch("/auth/me");
+            const data = await response.json();
+            if (!response.ok) {
+                window.location.href = "/login";
+                return;
+            }
+            phoneInput.value = data.user.phone || "";
+        }
+
+        document.getElementById("profileForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            message.textContent = "";
+
+            try {
+                const response = await fetch("/auth/profile", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ phone: phoneInput.value.trim() })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.message || "Unable to update profile.");
+                }
+
+                message.textContent = data.message;
+                message.className = "text-sm text-green-700";
+            } catch (error) {
+                message.textContent = error.message;
+                message.className = "text-sm text-red-600";
+            }
+        });
+
+        loadProfile().catch(error => {
+            message.textContent = error.message || "Unable to load your profile.";
+            message.className = "text-sm text-red-600";
+        });
+    </script>
+</body>
+</html>

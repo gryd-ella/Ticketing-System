@@ -2,6 +2,7 @@
 
 const readline = require("readline");
 const User = require("../models/User");
+const db = require("../config/db");
 
 const rl = readline.createInterface({
     input: process.stdin,
@@ -35,19 +36,20 @@ async function createAccount() {
             throw new Error("Role must be admin or technician.");
         }
 
-        if (User.findByEmail(email)) {
+        if (await User.findByEmail(email)) {
             throw new Error("Email already registered.");
         }
 
-        User.create(name, email, password, role.toLowerCase());
+        await User.create(name, email, password, role.toLowerCase());
 
         console.log(`\n${role.toUpperCase()} account created successfully!`);
 
     } catch (error) {
         console.error("\nError:", error.message);
+        process.exitCode = 1;
     } finally {
         rl.close();
-        process.exit();
+        await db.close();
     }
 }
 

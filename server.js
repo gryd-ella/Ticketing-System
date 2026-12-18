@@ -12,11 +12,12 @@ const express = require("express");
 const session = require("express-session");
 const path = require("path");
 
-require("./config/db");
+const db = require("./config/db");
 
 const authRoutes = require("./routes/authRoutes");
 const ticketRoutes = require("./routes/ticketRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const shiftRoutes = require("./routes/shiftRoutes");
 const User = require("./models/User");
 
 const app = express();
@@ -78,6 +79,7 @@ function requirePageRole(...roles) {
 app.use("/auth", authRoutes);
 app.use("/tickets", ticketRoutes);
 app.use("/admin", adminRoutes);
+app.use("/shifts", shiftRoutes);
 
 // Home
 app.get("/", (req, res) => {
@@ -89,8 +91,16 @@ app.get("/", (req, res) => {
 });
 
 // Login Page
-app.get("/login", (req, res) => {
-    res.render("login");
+app.get("/login", async (req, res) => {
+    const hasAdmin = await User.hasAdmin();
+    res.render("login", {
+        hasAdmin,
+        adminSetupAvailable: Boolean(process.env.ADMIN_SETUP_TOKEN) && !hasAdmin
+    });
+});
+
+app.get("/profile", requirePageLogin, (req, res) => {
+    res.render("profile", { user: req.session.user });
 });
 
 // Registration Page
@@ -98,8 +108,8 @@ app.get("/register", (req, res) => {
     res.render("register");
 });
 
-app.get("/setup-admin", (req, res) => {
-    if (!process.env.ADMIN_SETUP_TOKEN || User.hasAdmin()) {
+app.get("/setup-admin", async (req, res) => {
+    if (!process.env.ADMIN_SETUP_TOKEN || await User.hasAdmin()) {
         return res.status(404).send("Admin setup is unavailable.");
     }
 
@@ -141,6 +151,14 @@ app.get(
 app.get("/assigned-tickets", requirePageRole("technician"), (req, res) => {
     res.render("assigned-tickets");
 });
+
+app.get(
+    "/technician-shifts",
+    requirePageRole("admin", "technician"),
+    (req, res) => {
+        res.render("technician-shifts", { user: req.session.user });
+    }
+);
 
 // Technician Dashboard
 app.get(
@@ -213,6 +231,11 @@ app.use((req, res) => {
 });
 
 // Start Server
-app.listen(PORT, () => {
-    console.log(`IT Help Desk Server running at http://localhost:${PORT}`);
+db.ready.then(() => {
+    app.listen(PORT, () => {
+        console.log(`IT Help Desk Server running at http://localhost:${PORT}`);
+    });
+}).catch(error => {
+    console.error("Database initialization failed:", error);
+    process.exitCode = 1;
 });

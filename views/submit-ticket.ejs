@@ -63,12 +63,15 @@
                         required
                         class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
                     >
-                        <option value="">Select priority</option>
+                        <option value="auto" selected>Auto-detect</option>
                         <option value="Low">Low</option>
                         <option value="Medium">Medium</option>
                         <option value="High">High</option>
                         <option value="Urgent">Urgent</option>
                     </select>
+                    <p id="severitySuggestion" class="text-sm text-slate-500 mt-1">
+                        Priority will be detected from your issue description.
+                    </p>
                 </div>
 
                 <div>
@@ -104,6 +107,48 @@
     </main>
 
     <script>
+        const prioritySelect = document.getElementById("priority");
+        const severitySuggestion = document.getElementById("severitySuggestion");
+        let severityTimer;
+
+        async function updateSeveritySuggestion() {
+            const subject = document.getElementById("subject").value.trim();
+            const category = document.getElementById("category").value;
+            const description = document.getElementById("description").value.trim();
+
+            if (!subject && !description) {
+                severitySuggestion.textContent =
+                    "Priority will be detected from your issue description.";
+                return;
+            }
+
+            try {
+                const response = await fetch("/tickets/severity", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ subject, category, description })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || "Unable to detect priority.");
+
+                severitySuggestion.textContent =
+                    prioritySelect.value === "auto"
+                        ? `Detected priority: ${data.priority}. Choose another value to override.`
+                        : `Detected priority: ${data.priority}. Your manual selection is ${prioritySelect.value}.`;
+            } catch (error) {
+                severitySuggestion.textContent = error.message;
+                severitySuggestion.className = "text-sm text-red-600 mt-1";
+            }
+        }
+
+        ["subject", "category", "description"].forEach(id => {
+            document.getElementById(id).addEventListener("input", () => {
+                clearTimeout(severityTimer);
+                severityTimer = setTimeout(updateSeveritySuggestion, 250);
+            });
+        });
+        prioritySelect.addEventListener("change", updateSeveritySuggestion);
+
         document.getElementById("ticketForm").addEventListener("submit", async (e) => {
             e.preventDefault();
 
@@ -112,7 +157,7 @@
             const ticket = {
                 subject: document.getElementById("subject").value.trim(),
                 category: document.getElementById("category").value,
-                priority: document.getElementById("priority").value,
+                priority: prioritySelect.value === "auto" ? null : prioritySelect.value,
                 description: document.getElementById("description").value.trim()
             };
 
@@ -133,8 +178,12 @@
                     return;
                 }
 
-                message.className = "text-sm text-green-600";
-                message.textContent = "Ticket submitted successfully!";
+                message.className = data.notificationWarning
+                    ? "text-sm text-amber-700"
+                    : "text-sm text-green-600";
+                message.textContent = data.notificationWarning
+                    ? `Ticket submitted successfully. ${data.notificationWarning}`
+                    : `Ticket submitted successfully (${data.priority} priority).`;
 
                 document.getElementById("ticketForm").reset();
 

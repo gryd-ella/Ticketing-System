@@ -61,6 +61,25 @@
             </a>
         </p>
 
+        <% if (adminSetupAvailable) { %>
+        <p class="text-center text-gray-600 mt-4">
+            No administrator yet?
+            <a href="/setup-admin" class="text-blue-600 hover:underline">
+                Create the first admin account
+            </a>
+        </p>
+        <% } else if (!hasAdmin) { %>
+        <p class="text-center text-sm text-gray-500 mt-4">
+            First admin setup is unavailable. Configure <code>ADMIN_SETUP_TOKEN</code>
+            in the app environment, then visit <code>/setup-admin</code>.
+        </p>
+        <p class="text-center text-sm text-gray-500 mt-3">
+            In Codespaces or local development, you can instead run
+            <code>node scripts/createAccounts.js</code> in the terminal and enter
+            <code>admin</code> when asked for the role.
+        </p>
+        <% } %>
+
     </div>
 
     <script>
