@@ -170,6 +170,14 @@ app.get(
     }
 );
 
+app.get(
+    "/technician-calendar",
+    requirePageRole("technician"),
+    (req, res) => {
+        res.render("technician-calendar");
+    }
+);
+
 // Technician Dashboard
 app.get(
     "/technician-dashboard",

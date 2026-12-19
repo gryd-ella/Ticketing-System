@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Calendar | IT Help Desk</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-slate-100 min-h-screen">
+    <nav class="bg-blue-700 text-white px-6 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+            <h1 class="text-xl font-bold">IT Help Desk - Technician</h1>
+            <div class="flex flex-wrap items-center gap-4">
+                <a href="/technician-dashboard" class="hover:text-blue-200">Dashboard</a>
+                <a href="/assigned-tickets" class="hover:text-blue-200">Assigned Tickets</a>
+                <a href="/technician-calendar" aria-current="page" class="text-blue-200 font-semibold">Calendar</a>
+                <a href="/technician-shifts" class="hover:text-blue-200">My Shifts</a>
+                <a href="/profile" class="hover:text-blue-200">Profile</a>
+                <button id="logoutBtn" class="bg-red-500 px-4 py-2 rounded hover:bg-red-600">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-5">
+            <div>
+                <h2 class="text-2xl font-bold text-slate-800">My Calendar</h2>
+                <p class="text-slate-600 mt-1">View your one-off and recurring technician shifts.</p>
+            </div>
+            <a href="/technician-shifts" class="text-blue-700 hover:underline font-medium">Manage shift schedule</a>
+        </div>
+
+        <section class="calendar-card bg-white rounded-xl shadow">
+            <div class="calendar-toolbar">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="todayButton" class="calendar-control calendar-today">Today</button>
+                    <button id="previousButton" class="calendar-control" aria-label="Previous period">&lsaquo;</button>
+                    <button id="nextButton" class="calendar-control" aria-label="Next period">&rsaquo;</button>
+                    <h3 id="periodTitle" class="text-xl font-bold text-slate-800 ml-2" aria-live="polite"></h3>
+                </div>
+                <div class="calendar-view-switch" role="group" aria-label="Calendar view">
+                    <button class="calendar-view-button is-active" data-view="month" aria-pressed="true">Month</button>
+                    <button class="calendar-view-button" data-view="week" aria-pressed="false">Week</button>
+                </div>
+            </div>
+
+            <p id="calendarMessage" class="px-5 pb-3 text-sm text-slate-500" role="status">Loading your shifts...</p>
+            <div class="calendar-scroll">
+                <div id="calendar" class="calendar-grid" aria-label="Technician shift calendar"></div>
+            </div>
+        </section>
+
+        <section class="mt-5 bg-white rounded-xl shadow p-5">
+            <h3 id="selectedDateTitle" class="text-lg font-bold text-slate-800 mb-3">Selected day</h3>
+            <div id="selectedDateEvents" class="space-y-2">
+                <p class="text-slate-500">Loading shifts...</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const calendar = document.getElementById("calendar");
+        const periodTitle = document.getElementById("periodTitle");
+        const calendarMessage = document.getElementById("calendarMessage");
+        const selectedDateTitle = document.getElementById("selectedDateTitle");
+        const selectedDateEvents = document.getElementById("selectedDateEvents");
+        const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        const today = new Date();
+        let currentDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        let selectedDate = new Date(currentDate);
+        let currentView = "month";
+        let shifts = [];
+
+        function dateKey(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        }
+
+        function startOfWeek(date) {
+            const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            start.setDate(start.getDate() - start.getDay());
+            return start;
+        }
+
+        function getVisibleRange() {
+            if (currentView === "week") {
+                const start = startOfWeek(currentDate);
+                const end = new Date(start);
+                end.setDate(end.getDate() + 6);
+                return { start, end };
+            }
+
+            const first = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+            const start = startOfWeek(first);
+            const last = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+            const end = new Date(last);
+            end.setDate(end.getDate() + (6 - end.getDay()));
+            return { start, end };
+        }
+
+        function getEventsForDate(date) {
+            const key = dateKey(date);
+            return shifts.filter(shift => {
+                if (shift.shift_type === "one_off") {
+                    return String(shift.shift_date).slice(0, 10) === key;
+                }
+                return Number(shift.day_of_week) === date.getDay();
+            }).sort((a, b) => a.start_time.localeCompare(b.start_time));
+        }
+
+        function formatTime(value) {
+            const [hours, minutes] = value.split(":").map(Number);
+            const date = new Date(2000, 0, 1, hours, minutes);
+            return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        }
+
+        function formatDate(date, options) {
+            return date.toLocaleDateString(undefined, options);
+        }
+
+        function setPeriodTitle() {
+            if (currentView === "month") {
+                periodTitle.textContent = formatDate(currentDate, { month: "long", year: "numeric" });
+                return;
+            }
+
+            const { start, end } = getVisibleRange();
+            const sameMonth = start.getMonth() === end.getMonth();
+            periodTitle.textContent = sameMonth
+                ? `${formatDate(start, { month: "long" })} ${start.getDate()}–${end.getDate()}, ${end.getFullYear()}`
+                : `${formatDate(start, { month: "short", day: "numeric" })} – ${formatDate(end, { month: "short", day: "numeric", year: "numeric" })}`;
+        }
+
+        function renderSelectedDate() {
+            selectedDateTitle.textContent = formatDate(selectedDate, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric"
+            });
+            selectedDateEvents.replaceChildren();
+
+            const events = getEventsForDate(selectedDate);
+            if (!events.length) {
+                const empty = document.createElement("p");
+                empty.className = "text-slate-500";
+                empty.textContent = "No shifts scheduled for this day.";
+                selectedDateEvents.appendChild(empty);
+                return;
+            }
+
+            events.forEach(shift => {
+                const item = document.createElement("a");
+                item.href = "/technician-shifts";
+                item.className = "calendar-agenda-item";
+
+                const dot = document.createElement("span");
+                dot.className = "calendar-event-dot";
+                dot.setAttribute("aria-hidden", "true");
+
+                const details = document.createElement("span");
+                details.className = "min-w-0";
+                const title = document.createElement("span");
+                title.className = "block font-semibold text-slate-800";
+                title.textContent = shift.shift_type === "weekly" ? "Weekly shift" : "One-off shift";
+                const time = document.createElement("span");
+                time.className = "block text-sm text-slate-600";
+                time.textContent = `${formatTime(shift.start_time)} – ${formatTime(shift.end_time)}`;
+                details.append(title, time);
+                item.append(dot, details);
+                selectedDateEvents.appendChild(item);
+            });
+        }
+
+        function renderCalendar() {
+            calendar.replaceChildren();
+            setPeriodTitle();
+            const { start, end } = getVisibleRange();
+
+            weekdays.forEach(day => {
+                const heading = document.createElement("div");
+                heading.className = "calendar-weekday";
+                heading.textContent = day;
+                calendar.appendChild(heading);
+            });
+
+            const dayCount = Math.round((end - start) / 86400000) + 1;
+            for (let offset = 0; offset < dayCount; offset += 1) {
+                const date = new Date(start);
+                date.setDate(start.getDate() + offset);
+                const key = dateKey(date);
+                const cell = document.createElement("section");
+                cell.className = "calendar-day";
+                if (currentView === "month" && date.getMonth() !== currentDate.getMonth()) {
+                    cell.classList.add("is-outside-month");
+                }
+                if (key === dateKey(today)) cell.classList.add("is-today");
+                if (key === dateKey(selectedDate)) cell.classList.add("is-selected");
+
+                const dayButton = document.createElement("button");
+                dayButton.type = "button";
+                dayButton.className = "calendar-day-number";
+                dayButton.textContent = date.getDate();
+                dayButton.setAttribute("aria-label", formatDate(date, {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric"
+                }));
+                dayButton.addEventListener("click", () => {
+                    selectedDate = new Date(date);
+                    currentDate = new Date(date);
+                    renderCalendar();
+                    renderSelectedDate();
+                });
+                cell.appendChild(dayButton);
+
+                getEventsForDate(date).forEach(shift => {
+                    const event = document.createElement("div");
+                    event.className = "calendar-event";
+                    event.title = `${formatTime(shift.start_time)} – ${formatTime(shift.end_time)}`;
+                    event.textContent = `${formatTime(shift.start_time)} ${shift.shift_type === "weekly" ? "Weekly shift" : "One-off shift"}`;
+                    cell.appendChild(event);
+                });
+                calendar.appendChild(cell);
+            }
+
+            renderSelectedDate();
+        }
+
+        document.getElementById("todayButton").addEventListener("click", () => {
+            currentDate = new Date(today);
+            selectedDate = new Date(today);
+            renderCalendar();
+        });
+
+        document.getElementById("previousButton").addEventListener("click", () => {
+            if (currentView === "month") {
+                currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+            } else {
+                currentDate.setDate(currentDate.getDate() - 7);
+            }
+            selectedDate = new Date(currentDate);
+            renderCalendar();
+        });
+
+        document.getElementById("nextButton").addEventListener("click", () => {
+            if (currentView === "month") {
+                currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+            } else {
+                currentDate.setDate(currentDate.getDate() + 7);
+            }
+            selectedDate = new Date(currentDate);
+            renderCalendar();
+        });
+
+        document.querySelectorAll(".calendar-view-button").forEach(button => {
+            button.addEventListener("click", () => {
+                currentView = button.dataset.view;
+                document.querySelectorAll(".calendar-view-button").forEach(viewButton => {
+                    const active = viewButton === button;
+                    viewButton.classList.toggle("is-active", active);
+                    viewButton.setAttribute("aria-pressed", String(active));
+                });
+                renderCalendar();
+            });
+        });
+
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
+            await fetch("/auth/logout", { method: "POST" });
+            window.location.href = "/login";
+        });
+
+        async function loadCalendar() {
+            try {
+                const response = await fetch("/shifts");
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Unable to load your shifts.");
+                }
+                shifts = data.shifts || [];
+                calendarMessage.textContent = shifts.length
+                    ? "Recurring and one-off shifts are shown below."
+                    : "No shifts scheduled yet. Your calendar will update when a shift is assigned.";
+                renderCalendar();
+            } catch (error) {
+                calendarMessage.textContent = error.message;
+                calendarMessage.classList.add("text-red-600");
+                calendar.replaceChildren();
+                selectedDateEvents.replaceChildren();
+                const message = document.createElement("p");
+                message.className = "text-red-600";
+                message.textContent = error.message;
+                selectedDateEvents.appendChild(message);
+            }
+        }
+
+        loadCalendar();
+    </script>
+</body>
+</html>
