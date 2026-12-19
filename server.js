@@ -235,6 +235,13 @@ app.get(
     }
 );
 
+
+// System Architecture Page
+app.get("/architecture", (req, res) => {
+    res.render("architecture");
+});
+
+
 // 404 Handler
 app.use((req, res) => {
     res.status(404).send("Page not found!");

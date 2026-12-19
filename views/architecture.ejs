@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Architecture - IT Help Desk</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 25px;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+        }
+
+        h1, h2 {
+            text-align: center;
+        }
+
+        .diagram {
+            overflow-x: auto;
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .mermaid {
+            min-width: 650px;
+        }
+
+        .description {
+            line-height: 1.7;
+            margin-top: 25px;
+        }
+
+        a {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2563eb;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>IT Help Desk Ticketing System</h1>
+    <h2>System Architecture</h2>
+
+    <div class="diagram">
+        <pre class="mermaid">
+flowchart TD
+    A["System Users<br/>Staff | Technician | Admin"]
+    B["Web Browser<br/>HTML, CSS, JavaScript"]
+    C["Frontend<br/>EJS, Tailwind CSS, Chart.js"]
+    D["Backend<br/>Node.js and Express.js"]
+    E["Authentication and Middleware<br/>Sessions and Password Hashing"]
+    F["Routes and Controllers"]
+    G["Models and Database Configuration"]
+    H[("PostgreSQL Database<br/>Production")]
+    I["SMTP Email Service<br/>Nodemailer"]
+    J["Render Hosting"]
+
+    A --> B
+    B --> C
+    C --> D
+    J --> D
+    D --> E
+    E --> F
+    F --> G
+    G <--> H
+    F --> I
+        </pre>
+    </div>
+
+    <div class="description">
+        <h2>Architecture Description</h2>
+
+        <p>
+        The IT Help Desk Ticketing System follows a
+        client-server architecture. Users access the
+        application through a web browser.
+        </p>
+
+        <p>
+        The frontend uses EJS, Tailwind CSS, HTML,
+        and JavaScript. The backend uses Node.js
+        and Express.js to process requests and
+        manage system operations.
+        </p>
+
+        <p>
+        PostgreSQL stores user accounts, tickets,
+        assignments, and ticket records in the
+        production environment. The application
+        is hosted on Render.
+        </p>
+
+        <p>
+        Nodemailer handles outgoing email through
+        the configured SMTP service.
+        </p>
+    </div>
+
+    <a href="/">Back to System</a>
+
+</div>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: "default"
+    });
+</script>
+
+</body>
+</html>
