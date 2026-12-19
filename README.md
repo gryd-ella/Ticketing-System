@@ -70,13 +70,13 @@ It helps prevent support requests from getting buried in chat messages by organi
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/jeangamba055-gif/Ticketing_System.git
+git clone https://github.com/gryd-ella/Ticketing-System.git
 ```
 
 ### 2. Open the Project Folder
 
 ```bash
-cd "Ticketing _Node.js"
+cd "Ticketing-System"
 ```
 
 ### 3. Install Dependencies
